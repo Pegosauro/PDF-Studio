@@ -1,0 +1,1466 @@
+PDF Studio 3.23.3 - Tastiera, touch e controlli coerenti
+- Focus contenuto nelle finestre Esporta, conferma e chiusura; ritorno al comando di apertura.
+- Formati esportazione annunciati e selezionabili con frecce, Home e Fine.
+- Opacità evidenziatore in percentuale con cursore; dati e progetti esistenti compatibili.
+- Riempimento e opacità con nomi coerenti; istruzioni adeguate al touch.
+- Pulsante Azioni per pagina, selezione, indice, documento e inserimenti senza tasto destro.
+- Miniature navigabili con tastiera; menu con frecce, Home, Fine ed Esc.
+- Bersagli touch ampliati, focus visibile e messaggi di stato annunciati.
+
+PDF Studio 3.23.2 - Indice e combinazione schede
+- Indice aggiornato all’apertura e al cambio documento, mantenendo il pannello scelto.
+- Letture dell’indice isolate per documento, richieste duplicate riutilizzate e risultati obsoleti ignorati.
+- Combina PDF: selezione tramite caselle, Ctrl/Cmd + clic o Maiusc + clic sulle schede.
+- Nuovo documento nell’ordine visibile delle schede; originali aperti, pagine e annotazioni indipendenti.
+- Indici originali e personalizzati copiati con destinazioni aggiornate.
+
+PDF Studio 3.23.1 - Prestazioni
+- Scrittura nel pannello: aggiornamento del solo testo/commento, senza ricostruire gli altri oggetti.
+- Scrittura sulla pagina: misure raggruppate per fotogramma, cursore stabile e gestione corretta delle righe incollate.
+- Cronologia delle proprietà limitata alla pagina modificata, con annulla/ripeti compatibile con riordino e cambio documento.
+- Riutilizzo del PDF già caricato, deduplicazione delle aperture concorrenti e rilascio delle risorse PDF inutilizzate.
+- Miniature basate sulla visibilità, senza elaborare le pagine intermedie fuori vista; controlli contro aggiornamenti obsoleti.
+- Backup dopo una pausa di scrittura, sorgenti binarie in IndexedDB e lettura compatibile dei backup precedenti.
+- Rendering parallelo di testo e link PDF, ricerca cancellabile e ridimensionamento finestra raggruppato.
+
+PDF Studio 3.23.0 - Smartphone
+- Layout mobile isolato: desktop e preferenze dei pannelli invariati.
+- Pagine/indice e tutte le proprietà in pannelli apribili dalla barra inferiore.
+- Tutti gli strumenti mantenuti nella barra superiore scorrevole.
+- Naviga: un dito sposta la vista, due dita spostano e ingrandiscono il PDF.
+- Disattiva Naviga (o scegli uno strumento) per modificare; doppio tap sul testo per scrivere.
+- Multipla abilita la selezione di più oggetti o pagine senza tastiera.
+- Azioni apre il menu della selezione; pressione prolungata apre i menu contestuali.
+- Evidenzia: seleziona il testo originale, quindi premi Azioni per applicare.
+- Pagine > Riordina abilita il trascinamento; disattivalo per scorrere le anteprime.
+- Personalizzazione toolbar anche tramite trascinamento touch.
+- Campi e finestre adattati allo schermo, safe area e tastiera virtuale.
+- Anteprima PDF limitata per ridurre la memoria sui telefoni; export invariato.
+- Cache offline aggiornata.
+- Verifica: test automatizzati e build; verifica visiva su dispositivi reali non eseguita.
+
+PDF Studio 3.23.0 - Ritaglio e dimensioni immagini
+
+- Ritaglio: formato libero, quadrato, 4:3, 3:4, 3:2, 2:3, 16:9 e 9:16 dal pannello Proprietà.
+- I formati vincolano le proporzioni durante il ridimensionamento; il riquadro resta spostabile.
+- Barra rapida sopra l’angolo destro: Conferma, Ripristina e Annulla. Invio conferma, Esc annulla.
+- Annulla scarta solo la bozza; Rimuovi ritaglio applicato ripristina la pagina intera (con cronologia).
+- PNG/JPG: larghezza e altezza in pixel collegate, rendering diretto dal PDF alla scala scelta.
+- Con pagine diverse, l’ultimo lato modificato è comune e l’altro mantiene le proporzioni di ogni pagina.
+- Massimo 16.384 px per lato e 64 megapixel, senza riduzione automatica della risoluzione.
+- PNG senza perdita e JPG con qualità massima predefinita; le immagini raster restano limitate dal dettaglio originale.
+
+PDF Studio 3.21.4 - Invio immediato nell'editor testo
+- Il primo Invio durante la modifica diretta crea una vera interruzione di riga e sposta subito il cursore sulla riga successiva.
+- L'interruzione visiva viene convertita correttamente in un ritorno a capo nel testo salvato e nelle proprietà.
+
+PDF Studio 3.21.3 - Modifica testo immediata e multilinea
+- Un testo appena inserito entra subito in modifica con tutto il contenuto selezionato, pronto per essere sostituito digitando.
+- Invio crea correttamente una nuova riga anche nell'editor diretto sulla pagina.
+- Il riquadro aumenta immediatamente in altezza durante la digitazione multilinea, aggiornando contorno, maniglie e collegamenti delle frecce.
+- Lo sfondo bianco di modifica resta visivamente sotto il contorno e tutte le maniglie di selezione.
+
+PDF Studio 3.21.2 - Punte indipendenti dal riquadro testo
+- Ridimensionare o ruotare un riquadro di testo non sposta più le punte delle frecce associate; il tratto si ricollega automaticamente al nuovo bordo.
+- La regola vale anche nelle trasformazioni di gruppo e nella rotazione impostata dal pannello Proprietà.
+- La maniglia della punta usa ora lo stesso colore configurato per le maniglie dei riquadri di selezione.
+
+PDF Studio 3.21.1 - Richiami fissi e opzioni testo integrate
+- Quando il testo viene spostato (mouse, tastiera, allineamento o guide), le punte di tutti i richiami restano nelle rispettive posizioni sulla pagina. Il tratto si adatta al nuovo bordo del testo.
+- Aggiungi freccia è ora nello stesso riquadro di Sfondo testo e Contorno testo, senza una sezione separata.
+- Selezione della punta tramite anteprime SVG senza etichette testuali; tooltip e nomi accessibili conservati.
+
+PDF Studio 3.21.0 - Selezione oggetti, frecce e palette colori
+- Ctrl+A (Cmd+A su Mac) seleziona gli oggetti PDF modificabili della pagina corrente nello strumento Oggetti PDF; i campi di testo e le finestre conservano il comportamento normale.
+- Le frecce del testo si selezionano cliccando il tratto o la punta, richiamando le proprietà del testo associato.
+- Dimensione punta dal 25% al 400%, indipendente dallo spessore, per frecce normali e del testo; conservata in miniature, backup ed esportazione PDF.
+- Ctrl mentre si trascina una punta crea un ramo aggiuntivo. I rami del testo restano collegati al riquadro; per rimuoverne uno, porta il focus sulla maniglia e premi Canc. Le frecce normali creano una seconda freccia con la stessa origine.
+- Ogni selettore colore apre una palette di 5 righe per 7 colonne. Il pulsante tavolozza apre il selettore classico. Una sesta riga mostra fino a 7 colori extra recenti, senza duplicati o colori già nella palette, conservati nel browser.
+
+## PDF Studio 3.20.0 - Pannelli compattabili e frecce del testo
+- Indice: i titoli troncati sono leggibili per intero al passaggio del mouse e con il focus da tastiera; Esc chiude il tooltip.
+- Pagine e Proprietà: pulsanti per compattare/espandere separatamente i pannelli; preferenza mantenuta nel browser.
+- Testo: sezione Freccia del testo con attivazione, tutte le punte dello strumento Freccia, colore e spessore. Trascinare la punta o usare i tasti freccia (Shift = 10 punti).
+- Il richiamo segue spostamento, rotazione e ridimensionamento del testo; incluso in Annulla/Ripeti, backup, miniature ed esportazione.
+- Cursore standard sul testo a riposo; cursore di scrittura solo durante la modifica.
+
+## PDF Studio 3.19.0 - Schede riordinabili e fusione documenti
+
+- La selezione multipla delle pagine è più luminosa nel tema scuro e mostra sia il conteggio sia l’ordine delle miniature selezionate.
+- Le schede documento si possono riordinare trascinandole, con spostamento fluido delle schede adiacenti e supporto alla riduzione delle animazioni.
+- Il menu contestuale delle schede include “Sposta in…” con anteprima e numero di pagine dei documenti aperti.
+- Lo spostamento aggiunge tutte le pagine in fondo alla destinazione, aggiorna cronologia e backup e chiude la scheda sorgente solo a operazione completata.
+- Aggiunto il riordino da tastiera con Alt/Control + Shift + freccia e l’apertura del menu con Menu o Shift + F10.
+
+## PDF Studio 3.18.0 - Strumenti e font per documento
+
+- Aggiunta la categoria Impostazioni “Strumenti” con comportamento, font base e guida dei pulsanti dell’editor.
+- I pulsanti degli strumenti possono essere mostrati, nascosti, riordinati e ripristinati; Seleziona resta sempre disponibile.
+- Il font base inizializza ogni nuovo PDF, immagine o documento vuoto; le modifiche successive restano separate per singolo documento.
+- Il font corrente del documento viene conservato nelle sessioni, nei backup e nei progetti `.pdfstudio`.
+- Corretta la lente Cerca nel tema scuro sia nel pulsante della barra sia nel campo di ricerca aperto.
+
+## PDF Studio 3.17.2 - Tema scuro completato
+
+- Corretto lo sfondo del controllo grafico “Stile contorno” per rettangoli e cerchi.
+- Uniformati al tema scuro il selettore Simboli/Testi, la lista e gli elementi della Libreria.
+- Mantenute bianche le icone Apri ed Esporta nella toolbar.
+- Rivisto il menu Esporta con formato attivo, campi, nota destinazione e azioni più leggibili.
+- Uniformati esportazione in corso, preparazione stampa, backup, conferme e popup secondari.
+
+## PDF Studio 3.17.1 - Tema scuro coerente
+
+- Corretto il contrasto delle icone SVG nella toolbar e dei relativi stati attivo, hover e disabilitato.
+- Uniformati al tema scuro i pulsanti della finestra Impostazioni e i controlli del pannello Proprietà.
+- Rimossi gli sfondi chiari residui nella navigazione Anteprime, nelle miniature e nei comandi pagina.
+- Mantenuta bianca soltanto la superficie reale delle pagine PDF e delle relative anteprime.
+
+## PDF Studio 3.17.0 - Impostazioni organizzate e recupero avanzato
+
+- Sostituito il pannello compatto con una finestra modale a due colonne, navigazione per otto categorie e layout responsive.
+- Aggiunti tema chiaro/scuro/sistema, densità dell’interfaccia, dimensione toolbar, riduzione animazioni e contrasto aumentato.
+- Riunite le regolazioni di rendering nei profili Automatico, Risparmio memoria, Bilanciato e Massima qualità, mantenendo le opzioni dettagliate sotto una sezione avanzata.
+- Il backup automatico parte soltanto dopo modifiche effettive, rispetta frequenza e numero massimo di sessioni e mostra documenti recuperabili e spazio occupato.
+- Aggiunta una sezione ricercabile per consultare e personalizzare le scorciatoie con rilevamento dei conflitti.
+- Aggiunti importazione, esportazione e ripristino delle preferenze, oltre a stato offline, ultimo controllo e reinstallazione avanzata degli aggiornamenti.
+
+## PDF Studio 3.16.1 - Flusso file semplificato
+
+- Rimosso dalla barra File il pulsante dedicato al salvataggio dei progetti `.pdfstudio`.
+- Rimossa la stessa azione dalla finestra di chiusura: per conservare le modifiche viene ora proposto direttamente l'export del PDF.
+- Mantenuta l'apertura dei vecchi file `.pdfstudio` per compatibilità con i progetti già salvati.
+
+## PDF Studio 3.16.0 - Eliminazione contestuale e rotazione miniature
+
+- Il tasto Canc elimina le pagine selezionate soltanto quando la selezione attiva proviene dall'anteprima delle pagine.
+- Un clic nell'editor, nel pannello proprietà o in un altro controllo disattiva immediatamente il contesto di eliminazione delle pagine.
+- La cancellazione singola e multipla resta integrata nella cronologia Annulla/Ripeti e nel backup locale.
+- Le frecce di spostamento sulle miniature sono state sostituite con le icone SVG fornite per la rotazione di 90° antioraria e oraria.
+- Se la miniatura azionata appartiene a una selezione multipla, la rotazione viene applicata a tutte le pagine selezionate.
+
+## PDF Studio 3.15.0 - Nuove icone e font incorporabili
+
+- Sostituite con gli SVG forniti le icone di Apri, Cerca, Esporta, Oggetti PDF, Ritaglia, Testo, Immagine, Evidenzia, Rettangolo, Cerchio, Freccia e Disegno.
+- Tutte le altre icone della barra strumenti restano invariate.
+- Aggiunti i font Xavier Mono e Handy al selettore tipografico con anteprima nel rispettivo carattere.
+- Xavier Mono e Handy vengono incorporati nei PDF esportati e restano disponibili anche nell'uso offline dell'app.
+
+## PDF Studio 3.14.0 - Commenti PDF esistenti modificabili
+
+- I commenti standard già presenti nel PDF mostrano un fumetto dopo un breve passaggio del mouse e restano disponibili con focus da tastiera o tocco.
+- Dal fumetto è possibile modificare testo e autore, salvare oppure rimuovere il commento con conferma.
+- L'icona del commento può essere trascinata direttamente sulla pagina per riposizionare l'annotazione standard.
+- Modifica, spostamento e rimozione entrano nella cronologia Annulla/Ripeti e vengono conservati nei backup e nei progetti PDF Studio.
+- L'esportazione applica le modifiche alle annotazioni PDF standard, mantenendole leggibili dagli altri visualizzatori anche per i PDF protetti convertiti progressivamente.
+
+## PDF Studio 3.13.1 - Esportazione PDF grandi e protetti
+
+- Risolto il blocco immediato dell'esportazione sui PDF cifrati o con restrizioni di sicurezza.
+- I PDF protetti vengono convertiti progressivamente pagina per pagina, evitando la copia di stream cifrati che produrrebbe un file danneggiato.
+- Link esterni e commenti presenti nelle pagine protette vengono reinseriti come annotazioni PDF standard e restano cliccabili o leggibili nei comuni visualizzatori.
+- La modalità PDF grandi libera le cache di anteprima prima dell'esportazione, limita a un solo documento completo le cache temporanee e riduce il lavoro per ciclo durante la scrittura finale.
+- Le copie complete generate dalle modifiche agli oggetti PDF originali usano ora una cache limitata, evitando l'accumulo di un intero documento per ogni pagina modificata.
+
+## PDF Studio 3.13.0 - Link e commenti PDF standard
+
+- Il riquadro di ritaglio mantiene le proporzioni originali mentre si trascina un angolo tenendo premuto Shift.
+- I collegamenti standard presenti nei PDF vengono rilevati, evidenziati al passaggio e resi cliccabili; sono supportate destinazioni web e interne al documento.
+- Aggiunto lo strumento Commento con icona coerente alla toolbar, pannello proprietà dedicato, autore, testo e colore.
+- I nuovi commenti vengono esportati come annotazioni PDF standard di tipo Text, leggibili nei comuni visualizzatori PDF.
+- I commenti standard già presenti nel PDF possono essere aperti direttamente nell'editor con un popup accessibile da tastiera.
+
+## PDF Studio 3.12.15 - Chiusura schede più pulita
+
+- Rimosso lo sfondo evidenziato dal pulsante X delle schede documento.
+- Mantenuto il cambio colore dell'icona al passaggio del mouse e il focus da tastiera.
+
+## PDF Studio 3.12.14 - Separatore barre ripristinato
+
+- Ripristinata la riga grigia da 1 px tra la barra documenti e la barra strumenti.
+- Mantenute invariate l'altezza delle due barre e la centratura dei relativi contenuti.
+
+## PDF Studio 3.12.13 - Marchio centrato e toolbar stabile
+
+- Rimossa la dicitura "PWA locale · funziona offline" sotto PDF Studio.
+- Centrati verticalmente icona PDF e titolo nella barra documenti.
+- Impedita la selezione accidentale di testi e icone nella barra strumenti, eliminando lo scorrimento verticale indesiderato senza disattivare quello orizzontale necessario.
+
+## PDF Studio 3.12.12 - Barre superiori uniformi
+
+- Barra documenti e barra strumenti hanno ora la stessa altezza di 54 px su desktop.
+- Aumentate proporzionalmente le dimensioni delle schede, dei pulsanti e delle icone in entrambe le righe.
+- Sui dispositivi touch entrambe le barre passano insieme a 56 px con controlli da 44 px.
+
+## PDF Studio 3.12.11 - Icone File rifinite
+
+- Rimossi completamente i testi Apri, Salva progetto, Esporta e Stampa dalla resa dei pulsanti: restano soltanto le icone.
+- Aggiunto un piccolo ingranaggio nell'angolo inferiore destro del floppy di Salva progetto.
+- Capovolta verticalmente l'icona Esporta, ora orientata verso l'alto con la linea di uscita superiore.
+
+## PDF Studio 3.12.10 - Comandi File a icona
+
+- Sostituiti i testi Apri, Salva progetto, Esporta e Stampa con icone SVG outline coerenti con gli altri strumenti.
+- Conservato l'accento rosso sui comandi principali Apri ed Esporta con un trattamento più leggero e compatto.
+- Aggiunti tooltip, etichette accessibili e focus visibile da tastiera a tutti i comandi File.
+
+## PDF Studio 3.12.9 - Stampa diretta del documento
+
+- Aggiunto il pulsante Stampa nella sezione File della barra degli strumenti.
+- La stampa genera in memoria il PDF corrente, comprese le modifiche non ancora esportate, e apre direttamente la finestra di stampa del browser.
+- Il documento non viene scaricato e la stampa non modifica lo stato di salvataggio del lavoro.
+
+## PDF Studio 3.12.8 - Backup selettivo dei documenti modificati
+
+- Il backup locale viene pianificato e scritto soltanto quando il documento contiene modifiche non salvate.
+- L'indice della sessione include esclusivamente i file modificati, quindi i PDF puliti non compaiono più nella richiesta di ripristino.
+- Quando un documento torna pulito dopo salvataggio, esportazione o apertura, il suo eventuale backup precedente viene eliminato.
+- All'avvio vengono rimossi i record puliti lasciati dalle versioni precedenti, conservando per sicurezza i backup storici senza indicatore.
+
+## PDF Studio 3.12.7 - Preparazione PDF in background
+
+- Spostata nel Web Worker la generazione dei byte PDF aggiornati dopo eliminazioni, spostamenti, rotazioni e ridimensionamenti degli oggetti originali.
+- La pagina precedente resta visibile e interattivamente stabile fino al completamento del nuovo frame, che viene applicato al canvas in un solo passaggio.
+- Riutilizzata nel worker una copia temporanea del PDF sorgente per evitare trasferimenti ripetuti durante le modifiche della stessa pagina o dello stesso documento.
+- Le copie mantenute dal worker vengono rilasciate alla chiusura del documento o alla pulizia delle cache.
+- Mantenuto un percorso locale di compatibilità se il browser non supporta il worker o se il trasferimento viene interrotto.
+
+## PDF Studio 3.12.6 - Eliminazione massiva reattiva
+
+- Aggiunto un indicatore non modale per l'eliminazione di oggetti PDF originali, con conteggio e avanzamento Preparazione, Aggiornamento pagina e Completamento.
+- Il feedback compare dopo 300 ms per le operazioni normali e subito per le selezioni numerose, evitando lampeggi nelle eliminazioni rapide.
+- Oltre 24 oggetti l'effetto di disintegrazione viene saltato automaticamente, eliminando il costoso campionamento dei pixel e mantenendo reattiva l'interfaccia.
+- Durante l'elaborazione viene disabilitata soltanto l'interazione con la pagina e vengono impediti comandi di eliminazione duplicati.
+- Al termine compare un messaggio con il numero di oggetti eliminati e l'azione Annulla collegata alla cronologia dell'editor.
+
+## PDF Studio 3.12.5 - Schede sopra e strumenti sotto
+
+- Scambiata la posizione delle due barre come nel mockup approvato: schede documento nella prima riga accanto al marchio, strumenti nella seconda riga.
+- Impostazioni, File, Strumenti e Azioni condividono ora una barra operativa a tutta larghezza.
+- Conservati lo scorrimento delle schede, il pulsante + accanto all'ultima scheda e l'ordine di tastiera coerente con la disposizione visiva.
+- Adattata l'area di sicurezza della PWA per evitare sovrapposizioni con i controlli finestra in entrambe le righe.
+
+## PDF Studio 3.12.4 - Pulsante nuova scheda vicino ai documenti
+
+- Il pulsante + resta immediatamente dopo l'ultima scheda documento aperta.
+- L'elenco delle schede non occupa piu' inutilmente tutta la larghezza disponibile.
+- Con molte schede, lo scorrimento orizzontale continua a mantenere accessibile il pulsante di apertura.
+
+## PDF Studio 3.12.3 - Esporta nel gruppo File
+
+- Spostato il pulsante Esporta accanto ad Apri e Salva progetto nel gruppo File.
+- Rimosso il gruppo Esporta separato dalla parte destra della toolbar.
+- Aggiornata la personalizzazione della toolbar per gestire soltanto i gruppi File, Strumenti e Azioni.
+
+## PDF Studio 3.12.2 - Barra schede sempre visibile
+
+- Rimossa la X rossa globale dalla toolbar superiore.
+- La barra dei documenti resta sempre visibile, anche con un solo documento o senza documenti aperti.
+- La chiusura resta disponibile sulla singola scheda, mantenendo chiaro quale documento viene chiuso.
+
+## PDF Studio 3.12.1 - Drag & drop toolbar stabile
+
+- Il riordino personalizzato non modifica piu' continuamente il DOM durante il trascinamento: la nuova posizione viene applicata una sola volta al rilascio.
+- Aggiunto un indicatore blu preciso prima o dopo il punto di inserimento calcolato sul centro degli strumenti e delle sezioni.
+- Rimossa l'animazione oscillante in personalizzazione, che alterava i riquadri geometrici e causava scatti vicino alle soglie.
+- Corretto l'ordine predefinito del pulsante Oggetti PDF nel ripristino della toolbar.
+
+## PDF Studio 3.12.0 - Rilevamento completo e interfaccia non bloccante
+
+- Rimosso il limite rigido per pagina: tutti gli oggetti PDF originali riconosciuti vengono mantenuti selezionabili.
+- Spostata l'analisi del content stream in un Web Worker dedicato, così l'interfaccia resta reattiva anche sui PDF molto complessi.
+- Aggiunto un indice spaziale incrementale per hit testing, hover e selezione a riquadro senza scansioni complete a ogni movimento del puntatore.
+- Virtualizzati i riquadri delle pagine dense su canvas e limitato il rendering alla zona visibile, evitando migliaia di nodi DOM.
+- Le selezioni molto grandi usano un riquadro aggregato lineare per prevenire calcoli geometrici costosi.
+- Incrementata la versione dell'analisi per riesaminare automaticamente le pagine salvate con il precedente limite a 6000.
+
+## PDF Studio 3.11.5 - Disintegrazione e limite a 6000 oggetti
+
+- Aggiunto un effetto di disintegrazione raster quando si eliminano uno o piu' oggetti PDF originali.
+- I frammenti derivano dalla differenza tra il rendering precedente e quello aggiornato, evitando di animare lo sfondo o gli elementi vicini rimasti nel PDF.
+- L'animazione viene disattivata automaticamente quando il sistema richiede movimento ridotto.
+- Aumentato da 3000 a 6000 il numero massimo di oggetti PDF originali rilevati per pagina, con rianalisi automatica dei documenti precedenti.
+
+## PDF Studio 3.11.4 - Rilevamento esteso e selezione dall'esterno
+
+- Aumentato da 800 a 3000 il numero di oggetti PDF originali selezionabili per pagina.
+- Riconosciuti anche i tracciati che dipingono e impostano un'area di ritaglio, quando il relativo stato grafico q/Q rende sicuro lo spostamento.
+- Il riquadro di selezione degli oggetti PDF puo' essere avviato dall'area vuota esterna al foglio.
+- Il pulsante "Forza aggiornamento" e' stato rinominato "Aggiorna".
+
+## PDF Studio 3.11.3 - Riconoscimento senza Form vuoti sovrapposti
+
+- I Form XObject privi di contenuto grafico o testuale non vengono piu' presentati come oggetti modificabili.
+- Rimossa la falsa area di selezione a tutta pagina che poteva coprire testi e oggetti reali nei PDF riesportati.
+- L'analisi oggetti viene aggiornata automaticamente anche per pagine gia' presenti in progetti o backup locali.
+
+## PDF Studio 3.11.2 - Area di lavoro a piena altezza e zoom iniziale corretto
+
+- Rimossa la banda bianca sotto l'editor quando non ci sono PDF o dopo la chiusura dell'ultimo documento.
+- L'area di lavoro occupa sempre tutta l'altezza disponibile, anche quando la barra delle schede documento è nascosta.
+- Lo zoom Adatta viene ora calcolato dopo l'attivazione del layout della pagina, così il primo rendering usa subito la percentuale corretta.
+
+## PDF Studio 3.11.1 - Spostamenti nativi stabili e riquadri orientati
+
+- Lo spostamento di testi, immagini, vettori e gruppi non isola più lo stato grafico originale: font, colori, trasparenze e ordine di sovrapposizione restano invariati.
+- Corretto il rischio di artefatti sui testi vicini quando un blocco usa font, colore o spaziatura ereditati dal content stream.
+- L'analisi riconosce anche testi con stato ereditato tra blocchi, immagini inline e riempimenti shading, mantenendo il contesto tra più content stream.
+- L'eliminazione di un testo rimuove soltanto la resa dei glifi e conserva gli operatori grafici necessari agli elementi successivi.
+- Il riquadro, le maniglie e il controllo di rotazione seguono ora l'orientamento reale dell'oggetto o del gruppo.
+
+## PDF Studio 3.11.0 - Testi PDF come oggetti originali
+
+- Lo strumento Oggetti PDF rileva ora anche i blocchi di testo nativi e i Form contenenti testo.
+- I testi possono essere selezionati, spostati, ridimensionati, ruotati, raggruppati o eliminati come gli altri oggetti originali.
+- Font, colori, spaziatura e comandi di resa restano quelli incorporati nel PDF: il blocco originale non viene ricreato né convertito.
+- I riquadri di selezione vengono calcolati dalle matrici e dalle metriche originali del testo.
+- I progetti e backup precedenti vengono rianalizzati senza perdere trasformazioni, eliminazioni o gruppi già applicati agli oggetti grafici.
+
+## PDF Studio 3.10.0 - Trasformazioni native e ordine dei livelli
+
+- Gli oggetti PDF spostati, ridimensionati o ruotati restano nella posizione originale del content stream, conservando il loro ordine di sovrapposizione.
+- Le aree di selezione seguono l'ordine di disegno originale del PDF invece della dimensione dei riquadri.
+- Aggiunte maniglie per ridimensionare e ruotare gli oggetti PDF originali; una selezione multipla usa un solo riquadro comune.
+- Rimossa la X rossa flottante: Modifica, Raggruppa/Separa ed Elimina sono ora nella barra Proprietà.
+- Le trasformazioni affini vengono salvate in cronologia, progetti .pdfstudio e backup locale senza convertire gli elementi in oggetti dell'editor.
+
+## PDF Studio 3.9.2 - Oggetti originali sempre visibili dopo lo spostamento
+
+- Corretto il caso in cui immagini o Form PDF potevano diventare bianchi o invisibili dopo lo spostamento.
+- Il rendering modificato usa nuovamente il documento PDF completo, preservando tutte le risorse e le dipendenze originali della pagina.
+- Il doppio buffer resta attivo: durante l'aggiornamento continua a essere mostrato l'ultimo fotogramma valido.
+- Aggiunto un test di regressione per mantenere l'indice pagina originale nei documenti multipagina.
+
+## PDF Studio 3.9.1 - Selezione multipla e rendering continuo
+
+- La pagina visibile non viene piu' svuotata durante la rigenerazione successiva a spostamenti o eliminazioni native.
+- L'anteprima modificata usa un documento temporaneo di una sola pagina per ridurre tempi e memoria sui PDF multipagina.
+- Aggiunti riquadri grigi da 1 px su tutti gli oggetti PDF modificabili quando lo strumento e' attivo.
+- Aggiunte selezione multipla con Shift+clic e selezione tramite riquadro trascinato.
+- Spostamento, eliminazione e regolazione con frecce operano sull'intera selezione con un solo aggiornamento del PDF.
+- Aggiunti Raggruppa e Separa per creare gruppi persistenti di oggetti PDF originali.
+
+## PDF Studio 3.9.0 - Oggetti PDF originali
+
+- Aggiunto lo strumento Oggetti PDF per selezionare immagini, Form grafici senza testo e tracciati vettoriali nativi.
+- Nessun elemento estratto viene trasformato in forma o immagine dell'editor: le hitbox sono soltanto controlli di selezione.
+- Lo spostamento conserva byte per byte il blocco grafico originale e applica una trasformazione direttamente nel content stream.
+- L'eliminazione rimuove l'invocazione o il blocco originale dal content stream, senza coperture o livelli sostitutivi.
+- Testi e Form contenenti testo sono esclusi; i costrutti ambigui restano immodificati per proteggere il documento.
+- Modifiche native integrate in anteprima, miniature, export PDF/PNG/JPG, cronologia, progetto .pdfstudio e backup locale.
+
+## PDF Studio 3.8.2 - Zoom massimo 1000%
+
+- Aumentato il limite massimo dello zoom dal 400% al 1000%.
+- Il nuovo limite e' applicato sia al campo percentuale sia allo zoom con rotella e Ctrl/Cmd.
+- Conservati il limite minimo al 20% e gli incrementi esistenti.
+
+## PDF Studio 3.8.1 - Navigazione pagine fluida
+
+- La selezione di una pagina aggiorna solo lo stato visivo delle miniature senza ricostruire l'intera lista.
+- Lo scorrimento automatico della miniatura attiva ora usa una singola animazione interrompibile e riutilizzabile.
+- Rotella e trackpad applicano una soglia e un breve intervallo per evitare salti involontari di più pagine.
+- Lo scroll manuale delle anteprime interrompe immediatamente l'animazione automatica.
+- Disattivato l'ancoraggio automatico del browser nella colonna anteprime per eliminare i riposizionamenti improvvisi.
+
+## PDF Studio 3.8.0 - Documenti multipli
+
+Modifiche lato UI
+- Aggiunta una barra schede compatta, visibile solo quando sono aperti almeno due documenti.
+- Ogni scheda mostra nome del file, documento attivo, modifiche non salvate e chiusura contestuale.
+- Aggiunti cambio documento con Ctrl/Cmd+Tab, frecce nella barra schede e chiusura con clic centrale.
+- Il recupero della sessione precedente non blocca piu' l'apertura: compare come avviso discreto nella barra documenti.
+
+Modifiche lato codice
+- Ogni PDF, immagine o progetto .pdfstudio possiede stato, cronologia, zoom, selezioni e backup indipendenti.
+- Apri e l'apertura file della PWA creano nuove schede; Inserisci continua ad aggiungere pagine al documento corrente.
+- I nuovi file aperti dal desktop vengono inoltrati alla finestra PWA esistente senza ricaricarla.
+- Il backup IndexedDB usa un record separato per documento e un indice leggero della sessione.
+- I rendering vengono annullati al cambio scheda; per PDF grandi o molte schede vengono liberate anche miniature e cache PDF inattive.
+- La chiusura salva, esporta o scarta esclusivamente il documento selezionato.
+
+
+## PDF Studio 3.6.37 - Gambo freccia nascosto nella punta PDF
+
+Modifiche lato esportazione
+- Il gambo delle frecce piene viene ora accorciato fino all'interno della base del triangolo.
+- L'arretramento viene calcolato automaticamente in base alla dimensione della punta e allo spessore della linea.
+- Mantenuta una piccola sovrapposizione interna per evitare fessure bianche tra gambo e punta.
+- Gestite anche le linee con frecce piene su entrambe le estremita e le linee molto corte.
+
+
+## PDF Studio 3.6.36 - Correzione punta freccia PDF
+
+Modifiche lato esportazione
+- La punta piena delle frecce viene ora esportata come un unico triangolo vettoriale chiuso e riempito.
+- Rimossi i segmenti interni e i tre bordi sovrapposti che potevano creare sporgenze e angoli spezzettati nei viewer PDF.
+- La modifica riguarda esclusivamente l'esportazione PDF e non altera la visualizzazione o la modifica delle frecce nell'editor.
+
+
+## PDF Studio 3.6.35 - Toolbar personalizzabile
+
+Modifiche lato UI
+- Aggiunto menu contestuale sulla zona vuota della toolbar con voce Personalizza toolbar.
+- In modalita personalizzazione le icone degli strumenti tremano leggermente e si possono riordinare tramite drag&drop.
+- Le sezioni File, Strumenti e Azioni possono essere riordinate trascinando la sezione da una zona vuota o dalla sua etichetta.
+- Impostazioni, Esporta e Chiudi restano bloccati e non sono spostabili.
+- Aggiunta pillola flottante con Fine e Ripristina durante la personalizzazione.
+
+Modifiche lato codice
+- Aggiunto js/ui/13_toolbar_customizer.js per menu toolbar, modalita personalizzazione e drag&drop.
+- Aggiunto salvataggio automatico del layout toolbar in localStorage con chiave dedicata.
+- Aggiunto ripristino layout standard e protezione da layout corrotti o elementi mancanti.
+- Collegata la gestione tasto destro globale al nuovo menu della toolbar.
+- Aggiornati CSS per tremolio, sezioni trascinabili e stato drag.
+
+
+## PDF Studio 3.6.34 - Tasto destro globale
+
+Modifiche lato UI
+- Il menu nativo del browser non compare più facendo tasto destro dentro l'app.
+- Aggiunto menu contestuale su area vuota della pagina PDF con Incolla qui, Seleziona tutto, Deseleziona, Adatta pagina e inserimento rapido di testo/forme.
+- Le aree non operative come toolbar, pannelli, pulsanti e sidebar vuota non mostrano alcun menu.
+- Restano attivi i menu già presenti su oggetti, miniature pagina e indice/bookmark.
+
+Modifiche lato codice
+- Aggiunto js/ui/12_global_context_menu.js per intercettare globalmente contextmenu.
+- Aggiunta chiusura coordinata dei menu contestuali esistenti.
+- Aggiunto incolla nella posizione del puntatore sull'area PDF.
+- Aggiunta selezione globale degli oggetti della pagina corrente.
+- Aggiunto inserimento rapido da tasto destro per testo, rettangolo, cerchio, linea e freccia.
+
+Versione 3.6.33
+- Pulita la toolbar: i pulsanti con sole icone nella barra superiore non mostrano piu' il contorno a riposo.
+- I pulsanti icona si evidenziano solo al passaggio del mouse con sfondo leggero.
+- Lo strumento attivo resta evidenziato con sfondo rosso, senza bordo aggiuntivo.
+- I pulsanti testuali principali, come Apri, Salva progetto ed Esporta, mantengono lo stile precedente.
+
+Versione 3.6.32
+- Aggiunto pulsante Impostazioni con sola icona ingranaggio tra logo e menu File.
+- Aggiunto pannello impostazioni compatto con salvataggio automatico in localStorage.
+- Aggiunte impostazioni per velocita zoom rotella, colori selezione/maniglie, dimensione maniglie, spessore contorno selezione, qualita anteprime, qualita pagina principale, modalita prestazioni, sensibilita trascinamento, snap rotazione, colore pagina attiva, dimensione anteprime laterali e conferme eliminazione.
+- Le impostazioni grafiche vengono applicate subito e mantenute sul dispositivo.
+- Le qualita di rendering e anteprima aggiornano canvas e miniature senza modificare il progetto PDF Studio.
+
+Versione 3.6.31
+- Corretto export PDF dei testi ruotati: il punto di ancoraggio viene ora calcolato ruotando le coordinate attorno al centro del box, come nella preview canvas/JPG/PNG.
+- Corretto export PDF dello sfondo e del contorno dei testi ruotati: non viene piu' usata la rotazione nativa del rettangolo PDF-lib, che poteva spostare il box a 90 gradi.
+- Corretto export PDF della sottolineatura dei testi ruotati, ora allineata al testo.
+
+Versione 3.6.30
+- Aggiunta manina temporanea richiamabile tenendo premuto Spazio.
+- Spazio + trascinamento sinistro permette di spostarsi nel foglio zoomato come con il tasto centrale.
+- La manina non si attiva durante scrittura in input, popup o modifica diretta del testo.
+- Al rilascio di Spazio viene ripristinato il comportamento precedente senza cambiare strumento.
+
+Versione 3.6.29
+- Riscritto il drag & drop delle anteprime con gestione a pointer events (non piu' drag nativo HTML5), per avere controllo completo e nessuna interferenza del browser.
+- Aggiunto l'overlay flottante della pagina trascinata: una copia della miniatura segue il cursore con leggera inclinazione e ombra.
+- La pagina che si sta spostando non e' piu' visibile nell'elenco: il suo slot d'origine resta come spazio vuoto tratteggiato (layout stabile).
+- Nelle anteprime resta visibile solo l'indicatore del punto di inserimento (linea luminosa orizzontale a colonna, verticale in modalita' griglia/espansa).
+- Aggiunto auto-scroll quando si trascina vicino al bordo superiore o inferiore dell'elenco.
+- Il riordino reale avviene solo al rilascio; un trascinamento sotto soglia resta un semplice click di selezione.
+- Rispetto di prefers-reduced-motion: animazioni di overlay e indicatore disattivate.
+- Rimossa la CSS accumulata nelle iterazioni precedenti (placeholder, drag-image trasparente, doppioni).
+
+Versione 3.6.28
+- Corretto il drag & drop delle anteprime pagina dopo la modifica "solo punto di inserimento".
+- Rimossa la causa che poteva interrompere il drag nel browser: la miniatura sorgente non viene più nascosta con visibility:hidden.
+- Mantenuta l'assenza della preview flottante della pagina trascinata: resta visibile solo l'indicatore di inserimento.
+- Aggiunta drag image trasparente stabile e rimossa automaticamente a fine trascinamento.
+
+Versione 3.6.27
+- Durante il drag & drop delle anteprime pagina non viene più mostrata la pagina trascinata nella preview live.
+- Rimane visibile solo il punto/linea dove la pagina verrà inserita.
+- Rimossa l'immagine flottante nativa del drag del browser.
+
+Versione 3.6.26
+- Stabilizzato il drag & drop delle anteprime pagina.
+- Ridotto il lampeggio durante lo spostamento delle miniature.
+- Migliorato il calcolo della posizione di inserimento in modalità compatta ed espansa.
+- Reso più stabile l'indicatore di inserimento senza ricalcoli DOM continui.
+
+Versione 3.6.25
+- Migliorato il drag & drop delle anteprime pagina.
+- Aggiunta miniatura sorgente semi-trasparente durante il trascinamento.
+- Aggiunto placeholder live della posizione finale.
+- Aggiunto indicatore di inserimento più visibile.
+- Il riordino reale delle pagine avviene solo al rilascio.
+
+Versione 3.6.24
+- Aggiunto il comando Ripeti (redo), complementare ad Annulla.
+  - Nuova pila redoStack nello stato, gemella della cronologia annulla.
+  - Annulla salva lo stato corrente nel redo; una nuova modifica svuota il redo (comportamento standard).
+  - Ripeti disponibile da pulsante in toolbar e da tastiera: Ctrl/Cmd+Shift+Z e Ctrl/Cmd+Y.
+  - Il redo viene azzerato all'apertura di PDF/progetto, al ripristino del backup e all'import immagine come pagina.
+  - I pulsanti Annulla e Ripeti ora sono icone (frecce curve) con tooltip; si disabilitano quando non c'e' nulla da annullare/ripetere.
+  - Barra di stato: dopo un Ripeti mostra "Ripetuto: <azione>".
+
+Versione 3.6.23
+- Pulizia riferimenti morti nel codice (nessun cambiamento funzionale visibile):
+  - Rimossi i tentativi di icona SVG mai definiti nel menu contestuale "Allinea testo alla pagina"; restano i glyph già usati come fallback.
+  - Rimossa la chiamata a renderFloatingToolbar nel rendering forme: la floating toolbar e' disattivata di proposito dalla v2.4.2.
+  - Rimosso il primo anello stantio getExportSourceKey nella catena di calcolo della chiave sorgente in export; la logica ripiega gia' correttamente su getPdfSourceKey.
+  - Rimosso il blocco no-op applyPdfTextFieldEditsToSourceDoc e la relativa variabile sourceFieldEditsApplied in export; lasciato un commento che marca il punto d'aggancio per un futuro editing dei form field.
+
+Versione 3.6.22
+- Sostituiti i riferimenti testuali "PDF Studio Desktop" con "PDF Studio" nell'app.
+
+Versione 3.6.21
+- Inserimento da libreria reso manuale con anteprima live sulla pagina.
+- Click singolo su un elemento libreria: prepara l'inserimento manuale con anteprima.
+- Doppio click su un elemento libreria: inserimento diretto nella pagina come prima.
+- Evidenziato in libreria l'elemento attualmente pronto per l'inserimento.
+
+Versione 3.6.20
+- Dopo l'inserimento dalla libreria di un testo o gruppo/simbolo, lo strumento torna automaticamente su Seleziona.
+- L'elemento appena inserito resta selezionato.
+
+Versione 3.6.19
+- Aggiunta anteprima live durante l'inserimento di un'immagine, simile all'anteprima del testo.
+- Restyling del pulsante Chiudi: ora è quadrato con una X grande.
+
+Versione 3.6.18
+- Rimosso il pulsante Stampa dalla toolbar.
+- Rimossa la funzione di stampa e i relativi popup temporanei.
+- Aggiunto backup locale immediato dopo modifiche reali al documento, tramite salvataggio breve e silenzioso dopo markPageDirty.
+- Il backup immediato non sostituisce il backup programmato, ma lo anticipa dopo inserimenti, modifiche, spostamenti, ridimensionamenti, rotazioni, eliminazioni e operazioni pagina.
+
+Versione 3.6.17
+- Migliorato graficamente il popup "Chiudi documento".
+- Riorganizzata la gerarchia dei pulsanti: azioni sicure a destra, azioni di uscita/annulla separate a sinistra.
+- Migliorata la leggibilità del messaggio informativo centrale.
+
+Versione 3.6.16
+- Corretto errore SecurityError durante la stampa: la stampa ora usa una finestra temporanea same-origin invece dell'accesso diretto al frame PDF.
+- Aggiunto cursore a croce durante l'uso degli strumenti forma/linea/freccia.
+- Aggiunta anteprima del testo da inserire mentre lo strumento Testo è attivo e il mouse passa sulla pagina.
+
+Versione 3.6.15
+- Rimosso l'effetto glow dal testo durante la modifica diretta sul rendering.
+- Mantenuta la normale modalità editing del testo senza ombre/alone al passaggio del mouse.
+
+Versione 3.6.14
+- Aggiunto pulsante Stampa accanto a Esporta.
+- Aggiunto popup custom per scegliere se stampare tutto il documento, la pagina corrente o le pagine selezionate.
+- La stampa genera un PDF temporaneo e apre la finestra di stampa del browser senza scaricare file.
+- Aggiunto pulsante Chiudi × accanto a Esporta/Stampa.
+- Se ci sono modifiche, Chiudi chiede se salvare il progetto, esportare, chiudere senza salvare o annullare.
+- Aggiunto tracciamento modifiche per distinguere documento pulito/modificato.
+
+Versione 3.6.13
+- Aggiunta versione di manutenzione orientata ad affidabilità, ottimizzazione e pulizia del codice.
+- Centralizzata la normalizzazione runtime di pagine, annotazioni, selezioni, opacità, rotazioni e gruppi.
+- Rafforzata la stabilità di apertura progetto, ripristino backup, undo, export e salvataggio backup locale.
+- Rimosso un doppione nel salvataggio del backup locale.
+- Aggiunta pulizia cache miniature non più valide e limite più ordinato della cronologia undo.
+- Aggiunti controlli manutenzione all'avvio per ridurre stati incoerenti dopo molte modifiche successive.
+
+Versione 3.6.12
+- Corretto errore JavaScript durante la rotazione dei gruppi.
+- Definito correttamente il riferimento alla pagina corrente nella rotazione multi-oggetto/gruppo.
+- Aggiunta protezione contro valori angolari non validi durante il drag di rotazione.
+
+Versione 3.6.11
+- Corretto lo snap della rotazione dei gruppi con Shift: ora l'aggancio avviene sugli angoli assoluti e permette di tornare correttamente a 0°, anche partendo da una rotazione non perfetta.
+
+Versione 3.6.10
+- Le forme con riempimento, al passaggio del mouse, vengono evidenziate solo sul bordo esterno.
+- Rimosso il glow interno sul riempimento delle forme piene durante l'hover.
+
+Versione 3.6.9
+- Il backup locale non viene più eliminato automaticamente dopo l'esportazione PDF/PNG/JPG.
+- Dopo l'export viene mantenuto il backup corrente e viene richiesto un aggiornamento del backup locale.
+
+Versione 3.6.8
+- Corretto nuovamente l'export PDF del riempimento pieno dei rettangoli ruotati: rimosso il path pieno che poteva essere ignorato o sdoppiato dai viewer PDF e sostituito con riempimento vettoriale fitto.
+- Corretto l'export PDF della punta freccia piena: ora il riempimento interno viene disegnato sempre con fallback vettoriale interno, non solo con il path chiuso.
+
+Versione 3.6.7
+- Corretto lo sdoppiamento del riempimento pieno nei rettangoli ruotati esportati in PDF.
+- Rafforzato l'export PDF della punta freccia piena con contorno e fallback più visibile.
+- Aggiunto glow sugli oggetti che verranno effettivamente inclusi nella selezione multipla durante il trascinamento.
+- Il glow della selezione multipla rispetta la differenza tra selezione SX→DX (contenimento) e DX→SX (intersezione).
+
+Versione 3.6.6
+- Corretto definitivamente l'export PDF del riempimento pieno dei rettangoli, anche ruotati, con fallback robusto tramite scanline vettoriali.
+- Corretto definitivamente l'export PDF della freccia piena/chiusa con fallback vettoriale a ventaglio, così la punta resta visibile anche nei viewer che non renderizzano il path chiuso.
+
+Versione 3.6.5
+- In modalità modifica gruppo, i gruppi ruotati vengono temporaneamente mostrati nella loro vista base; all'uscita la rotazione del gruppo viene riapplicata.
+- Stile retino aggiornato con anteprima grafica compatta come lo stile contorno.
+- Corretto export PDF della freccia piena usando un percorso chiuso vettoriale.
+- Corretto export PDF dei retini su rettangoli ruotati: il retino ora segue la rotazione del rettangolo.
+- Rafforzato l'export del riempimento dei rettangoli ruotati.
+
+Versione 3.6.4
+- Il rettangolo di selezione e le maniglie dei gruppi ruotati ora seguono la rotazione visiva del gruppo.
+- La rotazione gruppo memorizza un angolo visuale di gruppo per mantenere coerente la selezione esterna.
+- Compattate le anteprime grafiche nel pannello proprietà: stile contorno, stile retino, stile linea e tipo riempimento ora hanno altezza coerente con i controlli delle frecce.
+
+Versione 3.6.3
+- Aggiunta rotazione dei gruppi tramite maniglia dedicata.
+- Corretto export PDF della freccia piena con fallback più visibile quando il riempimento vettoriale non è supportato.
+- Corretto il picker grafico Stile linea che risultava vuoto.
+- Aggiunti picker grafici per Stile contorno e Stile retino.
+- Resa più affidabile la selezione nei picker grafici di estremità, retini e stili.
+- Corretto il retino preciso: ora usa opacità reale e tratto più continuo/pulito.
+- Corretto il cursore Opacità fill: 0% ora rende realmente invisibile il riempimento/retino.
+
+Versione 3.6.2
+- Corretta l'anteprima delle estremità linee/frecce: l'estremità iniziale ora mostra il verso corretto rispetto alla linea.
+- Resi più affidabili i picker grafici di estremità e retini usando selezione su pointerdown/click e chiusura esterna più robusta.
+- Aggiunto picker grafico anche per lo stile linea: normale, tratteggiato, puntinato e penna.
+- L'anteprima completa della linea/freccia ora si aggiorna anche con lo stile linea selezionato.
+
+Versione 3.6.1
+- Migliorato il pannello proprietà: Raggruppa e Separa gruppo vengono disabilitati quando la selezione non li rende utili.
+- Le estremità di linee e frecce si scelgono ora direttamente dall'anteprima grafica, non dal menu testuale.
+- Aggiunta anteprima completa della linea/freccia con estremità, tratto e spessore.
+- Aggiunti comandi rapidi per invertire o rimuovere le estremità.
+- I retini/riempimenti delle forme si scelgono ora tramite picker grafico con anteprima.
+
+Versione 3.6.0
+- Riorganizzato il menu tasto destro in sezioni contestuali: Modifica, Livello, Gruppo, Libreria e Protezione.
+- Rimosse dal menu le voci non disponibili invece di lasciarle disabilitate.
+- Aggiunta voce "Modifica gruppo" nel menu tasto destro quando è selezionato un gruppo.
+- Aggiunta voce "Fine modifica gruppo" nel menu tasto destro durante la modifica interna di un gruppo.
+- Reso più coerente il doppio click: gruppo = entra in modifica gruppo, testo = modifica testo, testo dentro gruppo = modifica testo quando il gruppo è già attivo.
+- Rifiniti i feedback visivi della modalità modifica gruppo e del menu contestuale, senza aggiungere toolbar flottanti o scorciatoie visibili.
+
+Versione 3.5.5
+- Resa indipendente la visibilità delle maniglie centrali per asse.
+- Se un oggetto è stretto ma alto, restano visibili le maniglie sui lati lunghi verticali.
+- Se un oggetto è largo ma basso, restano visibili le maniglie sui lati lunghi orizzontali.
+
+Versione 3.5.4
+- Aggiunte maniglie centrali sui bordi per stirare testi, rettangoli e gruppi.
+- Le maniglie centrali permettono di modificare larghezza o altezza trascinando il centro del bordo.
+- Se l'oggetto è visivamente troppo stretto o basso, restano visibili solo le maniglie agli angoli per evitare sovrapposizioni.
+
+Versione 3.5.3
+- Durante la modifica interna di un gruppo, la pagina PDF sottostante viene leggermente attenuata per rendere più chiara la modalità attiva.
+- Il gruppo in modifica rimane pienamente visibile e modificabile.
+- Nessuna modifica all'export: l'effetto è solo visivo nell'interfaccia.
+
+Versione 3.5.2
+- Aggiunto feedback visivo della modalità modifica gruppo con bordo giallo/arancione attorno alla finestra di rendering.
+- Aggiunto messaggio temporaneo "MODALITA' MODIFICA GRUPPO" all'ingresso nella modifica gruppo.
+- Aggiunto pulsante con spunta in alto a sinistra della finestra di rendering per uscire dalla modalità modifica gruppo.
+
+Versione 3.5.1
+- Corretto il doppio click sul gruppo selezionato: ora funziona anche quando il riquadro di selezione del gruppo intercetta il click.
+- Aggiunto ingresso affidabile in modifica gruppo anche da hit-test sul canvas.
+- Rafforzata la gestione del gruppo come livello esterno unico con sottolivelli interni modificabili.
+- Confermata compatibilità con Esc, modifica testo interna, spostamento/ridimensionamento interno, livelli interni, libreria ed export.
+
+Versione 3.5.0
+- Aggiunta modalità modifica interna dei gruppi con doppio click, simile a un blocco: il gruppo resta un unico livello esterno ma gli oggetti interni hanno sottolivelli propri.
+- Aggiunto Esc per uscire dalla modifica gruppo e riselezionare il gruppo completo.
+- Consentita la selezione/modifica dei singoli oggetti interni, inclusa la modifica diretta del testo dentro un gruppo.
+- Aggiunto isolamento visivo leggero: gli elementi esterni al gruppo vengono attenuati durante la modifica interna.
+- Aggiornata la gestione livelli: fuori dal gruppo si sposta il blocco completo, dentro al gruppo si ordinano solo i sottolivelli interni.
+- Aggiornati rendering ed export per rispettare livello esterno del gruppo e ordine interno.
+
+Versione 3.4.2
+- Migliorata realmente la qualità delle anteprime compatte della sidebar aumentando la risoluzione interna dei canvas.
+- Il rendering miniature ora usa devicePixelRatio e supersampling dedicato, evitando che il browser ingrandisca canvas troppo piccoli.
+- Mantenuta la dimensione visiva delle miniature, ma con più pixel renderizzati internamente.
+
+Versione 3.4.1
+- I testi ora rispettano lo stesso ordine livelli di forme, immagini, linee, frecce ed evidenziatori.
+- I comandi porta avanti/indietro funzionano anche sui testi senza forzare il testo sempre sopra alle forme.
+- Migliorata la qualità di rendering delle anteprime compatte nella sidebar.
+- La rotellina cambia pagina solo quando lo zoom corrente è uguale o inferiore allo zoom Adatta.
+- Allineato l'ordine livelli anche in export PDF/PNG/JPG.
+
+Versione 3.4.0
+- Evoluto il pannello Libreria mantenendo solo le categorie Simboli e Testi.
+- Aggiunte anteprime grafiche reali per testi e simboli salvati, incluse forme, immagini, gruppi, evidenziatori e linee/frecce con marker evoluti.
+- Migliorate le card della libreria con anteprima più grande, informazioni più leggibili e azioni compatte.
+- Aggiunta azione Duplica per elementi salvati in libreria.
+- Confermata la presenza di Esporta/Importa libreria tramite file .pdfstudio_lib.
+- Migliorata la conservazione delle nuove proprietà in libreria: marker linea/freccia, tratteggio, opacità, rotazioni, sfondo/contorno testo e immagini.
+- Aggiunta la libreria anche nel salvataggio/ripristino progetto .pdfstudio quando disponibile.
+
+Versione 3.3.1
+- Sostituito il toggle snap con doppio Alt con doppio Shift, evitando il conflitto con i menu del browser.
+- Alt premuto continua a richiamare temporaneamente snap e guide quando il blocco snap non è attivo.
+- Quando lo snap è bloccato attivo, Alt premuto permette movimento libero temporaneo.
+- Mantenuti i messaggi temporanei Snap ATTIVO / Snap DISATTIVATO.
+
+Versione 3.3.0
+- Aggiunte guide e snap intelligenti richiamabili solo tenendo premuto Alt durante spostamento e ridimensionamento.
+- Aggiunto blocco/sblocco snap con doppia pressione di Alt e conferma temporanea "Snap ATTIVO/DISATTIVATO".
+- Esteso lo snap a bordi/centro pagina e bordi/centro degli altri oggetti.
+- Mantenuto il supporto a oggetti singoli, selezioni multiple e gruppi.
+- Nessuna modifica alla toolbar e nessuna modifica funzionale all'export.
+
+Versione 3.2.1
+- Corretto l'export dei testi lunghi: ora il testo viene mandato a capo entro il riquadro come nel rendering dell'app.
+- L'export limita le righe visibili all'altezza del riquadro testo, evitando testo fuori area.
+- Allineato l'export PNG/JPG del testo con sfondo, bordo, allineamento e sottolineatura del rendering.
+
+Versione 3.2.0
+- Evolute linee e frecce con estremità configurabili: nessuna, freccia piena, freccia aperta, pallino, linea diagonale e linea perpendicolare.
+- Aggiunte anteprime grafiche delle estremità nel pannello proprietà.
+- Linee e frecce ora condividono proprietà comuni di marker iniziale/finale, stile tratto, spessore, colore e opacità.
+- Aggiunta trasformazione linea/freccia tramite scelta delle estremità: le frecce possono tornare linee e viceversa.
+- Aggiornata l'anteprima live durante il disegno per mostrare marker, tratto, spessore, colore e opacità correnti.
+- Migliorato il vincolo con Shift per linee/frecce con snap angolare a 45°.
+- Aggiornato rendering overlay, export PNG/JPG canvas ed export PDF per supportare le nuove estremità.
+- Aggiunta compatibilità automatica con vecchi progetti: le vecchie frecce ricevono una freccia piena finale, le vecchie linee restano senza estremità.
+
+Versione 3.1.8
+- Corretto il verso della rotazione delle immagini nell’esportazione PDF.
+- Corretto il bordo dei rettangoli ruotati nell’esportazione PDF: ora segue la rotazione invece di restare dritto.
+- Allineato il segno della rotazione PDF a quello del rendering a schermo per testo, sfondo testo, evidenziatori, ellissi, rettangoli e immagini.
+- Aggiunto un controllo interno leggero di compatibilità export per verificare renderer canvas, rotazioni e annotazioni rilevanti.
+- Verificata la coerenza generale di export PDF, PNG e JPG dopo l’introduzione dell’evidenziatore moltiplica.
+
+Versione 3.1.7
+- Rafforzata la modalità di fusione Moltiplica per l'evidenziatore nel rendering dell'app.
+- Aggiornato il disegno canvas dell'evidenziatore con globalCompositeOperation = multiply.
+- Le esportazioni PNG/JPG ora vengono generate direttamente dal rendering pagina + annotazioni, così l'evidenziatore mantiene la fusione moltiplica reale nelle immagini esportate.
+- Migliorato il rendering canvas delle evidenziazioni multilinea: vengono disegnati i singoli segmenti invece del solo riquadro complessivo.
+- Per l'esportazione PDF resta attivo il fallback vettoriale con opacità, perché pdf-lib 1.17 non espone un supporto stabile al blend mode PDF.
+
+Versione 3.1.6
+- Rimosse le frecce testuali dalle sezioni del pannello proprietà, mantenendo invariata l'apertura/chiusura delle sezioni.
+- Aggiunta attivazione dell'ultimo strumento usato con Invio.
+- Stabilizzata la modifica diretta del testo sul rendering: non si chiude più spostando il mouse.
+- Rimosse le frecce su/giù dall'input del numero pagina nella sidebar anteprime.
+
+Versione 3.1.5
+- L'effetto di trasparenza sugli oggetti sopra a quello selezionato ora si applica solo agli oggetti realmente sovrapposti/toccanti.
+- Restano influenzati solo gli oggetti che si trovano sopra nella pila di disegno e che toccano l'oggetto selezionato.
+
+Versione 3.1.4
+- Rimosso il riquadro/bordo visivo dalle forme sia al passaggio del mouse sia dopo la selezione.
+- Mantenuti glow e maniglie, senza mostrare un box aggiuntivo attorno alla figura.
+
+Versione 3.1.3
+- La duplicazione con Ctrl durante il trascinamento ora funziona anche se Ctrl viene premuto dopo l'inizio dello spostamento.
+- Se Ctrl viene premuto a trascinamento già avviato, l'oggetto originale viene ripristinato alla posizione iniziale e continua a muoversi la copia.
+
+Versione 3.1.2
+- Sulle forme già selezionate, al passaggio del mouse viene mostrato solo il glow, senza riquadro/bordo di selezione aggiuntivo.
+
+Versione 3.1.1
+- Aggiunto effetto di trasparenza sugli oggetti sovrapposti sopra l'oggetto selezionato, per rendere più visibile l'elemento sottostante.
+- Aggiunto leggero rinforzo visivo all'oggetto selezionato quando è coperto da altri oggetti.
+
+Versione 3.1.0
+- Migliorata la precisione dello strumento Seleziona con hit-test unificato per testi, forme, linee, frecce, immagini e oggetti fuori pagina.
+- Aggiunto ciclo di selezione per oggetti sovrapposti cliccando più volte nello stesso punto.
+- Aggiunto blocco asse con Shift durante lo spostamento di oggetti, gruppi e selezioni multiple.
+- Aggiunta duplicazione tramite Ctrl + trascinamento per oggetti singoli, gruppi e selezioni multiple.
+- Migliorati hover e cursori coerenti sugli oggetti selezionabili.
+- Reso più coerente il tasto Esc: chiude/annulla lo strumento attivo e torna a Seleziona.
+
+Versione 3.0.20
+- Corretto il blocco del caricamento anteprime quando si espande o comprime il pannello anteprime.
+- Le miniature vengono ora invalidate con una nuova versione di rendering, evitando che un render precedente venga marcato come valido dopo il cambio layout.
+- La coda di rendering anteprime riparte automaticamente se resta lavoro in sospeso dopo un cambio modalità.
+
+Versione 3.0.19
+- Modificata l’evidenziazione dell’indice: ora tutti i bookmark che puntano esattamente alla pagina renderizzata vengono evidenziati.
+- Se la pagina corrente non ha bookmark diretto, l’indice resta senza selezione.
+
+Versione 3.0.18
+- Modificata la selezione nell’Indice PDF: ora viene evidenziato un solo bookmark per la pagina corrente.
+- Se più bookmark puntano alla stessa pagina, viene selezionato il bookmark più specifico/profondo.
+- Se la pagina corrente non ha bookmark diretto, l’Indice non mostra nessuna voce selezionata.
+
+Versione 3.0.17
+- Aggiunta modalità anteprime espanse attivabile con doppio click su Anteprime.
+- Le anteprime espanse usano una griglia adattiva a più colonne in base allo spazio disponibile.
+- Aumentata leggermente la qualità di rendering delle miniature in modalità espansa.
+- La cache delle miniature viene rigenerata quando si passa tra modalità compatta ed espansa.
+
+Versione 3.0.16
+- Rimossa la scelta della cartella durante l'esportazione.
+- L'esportazione PDF/PNG/JPG ora avvia sempre il download automatico nella cartella Download del browser.
+- Aggiornato il popup Esporta mantenendo solo formato, nome file e qualità JPG.
+
+
+Versione 3.0.15
+- Rinominato il pulsante "Esporta PDF" in "Esporta".
+- Aggiunto popup custom di esportazione con scelta formato PDF, PNG o JPG.
+- Formato PDF selezionato di default.
+- Aggiunta scelta qualità JPG con valore predefinito Massima.
+- Aggiunta esportazione immagini pagina per pagina per PNG/JPG.
+- Aggiunta scelta cartella di salvataggio quando supportata dal browser, con fallback su download automatico.
+- Aggiunto campo nome file precompilato nel popup di esportazione.
+
+
+Versione 3.0.14
+- Aggiunto sistema popup custom app-wide per sostituire alert/confirm/prompt del browser.
+- Convertiti in popup custom: apertura progetto con sostituzione lavoro corrente, rinomina/elimina elementi libreria, nome PDF esportato, errori di inizializzazione/librerie mancanti.
+- Aggiunto file js/ui/09_custom_dialogs.js e stile dedicato dei dialoghi.
+
+Versione 3.0.13
+- Rimossa la duplicazione della sezione Testo nel pannello proprietà quando è selezionato un oggetto testo.
+- Compattato il pannello proprietà, riducendo spaziature e altezza del campo Contenuto.
+- Aggiunta altezza automatica controllata per il campo Contenuto testo.
+- Migliorato il font picker con freccia SVG più moderna, mantenendo l’anteprima reale del font.
+- Trasformato lo stile testo in pulsanti rapidi B / I / S.
+- Trasformato l’allineamento testo in pulsanti con icone SVG.
+- Resi più puliti e compatti i controlli Sfondo testo e Contorno testo.
+- Convertite le azioni elemento in pulsanti compatti con icone SVG.
+- Rese contestuali le azioni elemento in base alla selezione.
+
+
+Versione 3.0.12
+- Sostituito il selettore font nativo con un font picker personalizzato.
+- Ogni font viene mostrato con anteprima reale nella propria famiglia tipografica.
+- Mantenuta l'applicazione immediata del font al testo selezionato.
+- Estesa l'anteprima font anche al selettore rapido del menu tasto destro.
+
+
+Versione 3.0.11
+- Lo strumento Seleziona ora funziona anche nell’area visibile del riquadro di rendering attorno alla pagina, non solo sopra la pagina PDF.
+- La selezione geometrica e la selezione a riquadro possono partire anche fuori dalla pagina, dentro l’area di lavoro visibile.
+- Rimosso il blocco che impediva a testi, forme, immagini e gruppi di essere spostati fuori dai limiti della pagina.
+- Gli oggetti fuori pagina restano visibili/selezionabili finché si trovano nell’area di lavoro visibile.
+
+
+Versione 3.0.10
+- Rimosse le linee sottili interne visualizzate sulle forme quando fanno parte di un gruppo selezionato.
+- Reso trasparente lo sfondo della selezione gruppo, mantenendo solo contorno e maniglie.
+
+V3.0.9 - Salvataggio progetto con scelta nome e percorso
+- Il salvataggio progetto .pdfstudio usa la finestra di sistema per scegliere dove salvare il file e con quale nome.
+- Aggiunto nome suggerito automatico mantenendo estensione .pdfstudio.
+- Se il browser non supporta la scelta diretta del percorso, resta attivo il fallback con download automatico e avviso dedicato.
+- Se l'utente annulla la finestra di salvataggio, il progetto non viene scaricato automaticamente.
+
+V3.0.8 - Anteprime corrette per pagine immagine
+- Corretto il rendering delle miniature quando il progetto ripristinato contiene pagine create da immagini.
+- Le anteprime attendono il caricamento delle immagini prima di completare il rendering.
+- Quando una immagine viene caricata in cache, le miniature collegate vengono invalidate e rigenerate.
+- Evitato il caso in cui la miniatura rimaneva bianca/trasparente pur avendo la pagina corretta nel canvas principale.
+
+V3.0.7 - Ripristino pagine da immagine
+- Corretto il salvataggio dei progetti .pdfstudio con pagine create partendo da immagini.
+- Aggiunta la sezione images nel project.json per ricollegare correttamente gli sfondi immagine al ripristino.
+- Ripristinato il flag imagePage per mantenere il rendering dello sfondo immagine su anteprima e miniature.
+- Aggiunta compatibilità con i progetti già salvati senza sezione images, recuperando i file da images/img_*.png|jpg|jpeg|webp quando presenti nello ZIP.
+- Corretto anche il backup locale automatico per mantenere imagePage durante il ripristino.
+
+V3.0.6 - Popup libreria stabile durante selezione testo
+- Corretto il popup Salva in libreria: non si chiude più quando la selezione del testo parte dal campo nome e termina fuori dal riquadro.
+- La chiusura tramite click sullo sfondo avviene solo con click reale iniziato sullo sfondo.
+
+PDF Studio - CHANGELOG
+
+V3.0.5 - Glow hover ridotto
+- Ridotto l'effetto glow al passaggio del mouse su forme e oggetti non selezionati.
+- Mantenuta la leggibilità dell'hover senza modificare bordi di selezione, maniglie o menu contestuale.
+
+V3.0.4 - Popup dedicato salvataggio libreria
+- Sostituito il prompt del browser nel salvataggio in Libreria con una modale interna dedicata.
+- La modale mostra nome, tipo di elemento e azioni Annulla/Salva.
+- Il menu tasto destro viene chiuso prima di aprire il popup di salvataggio.
+
+V3.0.3 — Salvataggio rapido in Libreria dal menu contestuale
+- Aggiunta voce “Salva in libreria” nel menu tasto destro degli oggetti.
+- La voce diventa “Salva testo in libreria” quando è selezionato un solo testo.
+- La voce salva forme singole, selezioni multiple e forme raggruppate come simboli riutilizzabili.
+- Il salvataggio apre direttamente il prompt nome e aggiorna la scheda corretta della Libreria.
+
+V2.24 — Strumento Disegno / Penna
+- Aggiunto nuovo tool Disegno con icona SVG dedicata in icons/tools/freehand.svg.
+- Aggiunto nuovo tipo annotazione type="freehand" con punti, colore, spessore, opacità, stile tratto e smoothing.
+- Aggiunto pannello proprietà Disegno.
+- Aggiunto rendering overlay e preview live durante il trascinamento.
+- Aggiunto hit-test preciso sul tratto.
+- Aggiunto supporto a selezione, spostamento, resize, rotazione, copia/incolla e libreria simboli.
+- Aggiunto export PDF del disegno come tratto vettoriale.
+- Aggiornate miniature canvas per mostrare i disegni.
+- Font integrati invariati.
+
+V2.23.1 — Bug fix e ottimizzazione
+- Rafforzata importazione libreria: validazione elementi e controllo estensione .pdfstudio_lib.
+- Migliorata normalizzazione di simboli/testi importati o salvati in libreria.
+- Sanitizzati nomi e ID elementi libreria per evitare problemi nel pannello.
+- Migliorata gestione annotazioni mancanti durante inserimento da libreria/clipboard.
+- Aggiunto aggiornamento backup locale dopo incolla, duplica e inserimento da libreria.
+- Nessuna modifica a font integrati, export PDF o salvataggio progetto .pdfstudio.
+
+V2.23 — Libreria simboli e testi preimpostati
+- Aggiunto pulsante Libreria in toolbar con icona SVG inline modificabile.
+- Il pannello Libreria sostituisce temporaneamente il pannello Proprietà durante l’utilizzo.
+- Aggiunta sezione Simboli: salva selezioni singole/multiple come blocchi riutilizzabili.
+- Aggiunta sezione Testi: salva testi preimpostati mantenendo proprietà grafiche e contenuto.
+- Inserimento elementi dalla libreria al centro della pagina attiva con nuovi ID.
+- Aggiunti comandi Rinomina, Elimina, Esporta libreria e Importa libreria.
+- Formato esportato: .pdfstudio_lib.
+- La libreria viene mantenuta nel browser e può essere trasferita tramite Esporta/Importa.
+- Font integrati invariati.
+
+V2.21 — Allinea e distribuisci
+- Aggiunto pannello contestuale “Allinea / Distribuisci” per selezioni multiple.
+- Aggiunte icone SVG inline modificabili per: sinistra, centro X, destra, alto, centro Y, basso, distribuisci X e distribuisci Y.
+- Gli allineamenti lavorano su testi, forme, linee/frecce, evidenziazioni, immagini e gruppi non bloccati.
+
+V2.19.1 - Export immagini + TODO aggiornato
+- Aggiunta funzione exportImage.
+- Aggiunta funzione getEmbeddedPdfImage.
+- Aggiunto supporto dataUrlToArrayBuffer.
+- Aggiunta conversione WEBP -> PNG tramite canvas prima dell'embed PDF.
+- Aggiornato ciclo export: ann.type === "image" viene esportato.
+- Aggiornato report export con conteggio immagini.
+- Aggiornato TODO.txt.
+- Font integrati invariati.
+
+V2.19 - Inserimento immagini
+- Aggiunto tool Immagine con icona dedicata.
+- Aggiunto input imageInput per PNG/JPG/WEBP.
+- Aggiunto inserimento immagine tramite pendingImageData e insertImageAt.
+- Aggiunto rendering overlay per annotazioni type="image".
+- Aggiunte proprietà immagine: opacity e keepAspect.
+- Aggiunto salvataggio immagini in .pdfstudio/images con riferimenti imageRef nel project.json.
+- Aggiunto ripristino immagini da progetto .pdfstudio.
+- Aggiunto hit-test e resize proporzionale per immagini.
+- Font integrati invariati.
+- Export PDF immagini non ancora attivo per scelta progettuale.
+
+V2.18 - Consolidamento export stili forma + proprietà contestuali
+- Aggiornato test_export.html: aggiunta quarta pagina dedicata a stili forma.
+- Test export ora copre rettangoli/ellissi con retini /, \, incrociati e punti.
+- Test export ora copre contorni normale, tratteggiato, puntinato e penna.
+- Aggiunta funzione updateShapeStyleControlState.
+- Il pannello proprietà nasconde opacità fill e stile retino quando non pertinenti.
+- Font integrati invariati.
+
+V2.17.4 - Fix retini ellissi e anteprime
+- Aggiunto getLineEllipseIntersectionSegment per tagliare le diagonali dentro cerchi/ellissi.
+- Corretto exportShapeHatchEllipse per supportare diag1 e diag2.
+- Corretto fillCanvasPattern: clipping canvas su rettangoli ed ellissi nelle anteprime.
+- Risolta visualizzazione retini fuori sagoma nelle miniature laterali.
+- Font integrati invariati.
+
+V2.17.3 - Fix completo copertura retini diagonali
+- Corretto drawClippedSlopeLines: qMin/qMax ora vengono calcolati sui quattro angoli.
+- Risolto retino diagonale esportato solo parzialmente nel rettangolo.
+- Aggiunto allineamento dell'intervallo al passo del retino.
+- Font integrati invariati.
+
+V2.17.2 - Fix export retini diagonali
+- Sostituito il calcolo export dei retini diagonali su rettangolo.
+- Aggiunta funzione getLineRectIntersectionSegment per tagliare le linee sui bordi del rettangolo.
+- Risolti segmenti spezzati o sovrapposti nell'export PDF.
+- Font integrati invariati.
+
+V2.17.1 - Fix stili contorno/retini e glow ridotto
+- Registrati nel DOM i nuovi controlli shapeStrokeStyle, shapeFillStyle, shapeHatchStyle e lineStrokeStyle.
+- Collegati i nuovi controlli agli eventi live del pannello proprietà.
+- Corretto inserimento nuove forme con strokeStyle/fillStyle/hatchStyle.
+- Corretta anteprima live delle nuove forme con strokeStyle/fillStyle/hatchStyle.
+- Ridotta leggermente l'ampiezza del glow hover, mantenendo il contrasto.
+- Font integrati invariati.
+
+V2.17 - Glow avanzato, selezione AutoCAD e stili forma
+- Glow hover rinforzato e colorato in base all'oggetto.
+- Hover gruppo: evidenzia tutti gli oggetti con lo stesso groupId.
+- Selezione a finestra stile AutoCAD: contenitiva da SX a DX, intersecante da DX a SX.
+- Aggiunti shapeStrokeStyle, shapeFillStyle, shapeHatchStyle e lineStrokeStyle.
+- Supporto anteprima/miniatore/export per bordi tratteggiati, puntinati e penna.
+- Supporto retini/pattern nei riempimenti delle forme.
+- Font integrati invariati.
+
+V2.16.1 - Guide intelligenti magnetiche
+- Corretto comportamento guide intelligenti: con Alt premuto ora allineano automaticamente gli oggetti.
+- Aggiunto calcolo offset magnetico su guida verticale e orizzontale.
+- Applicato aggancio a spostamento singolo, spostamento multiplo, resize singolo e resize multiplo.
+- Le guide restano richiamabili solo con Alt.
+- Nessuna modifica ai font integrati.
+
+V2.16 - Guide intelligenti con Alt e resize proporzionale
+- Aggiunte guide intelligenti visive richiamabili tenendo premuto Alt durante spostamento o ridimensionamento oggetti.
+- Le guide mostrano allineamenti verticali/orizzontali con altri oggetti, senza aggancio automatico.
+- Aggiunto blocco proporzioni durante resize con Shift per testi, rettangoli, ellissi, evidenziazioni e selezioni multiple.
+- Per linee e frecce Shift mantiene il vincolo angolare già presente.
+- Aggiunti controlli diagnostici per guide intelligenti e resize proporzionale.
+- Non sono state aggiunte griglia, snap alla griglia o copia/incolla stile.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.15.2 - Toolbar pagine rimossa
+- Rimossa dalla toolbar superiore la sezione Pagine con i pulsanti Vuota, Duplica ed Elimina.
+- Mantenute le funzioni Pagina vuota ed Elimina selezionate nel menu contestuale delle anteprime.
+- Aggiunta voce Duplica selezionate nel menu tasto destro delle anteprime.
+- La duplicazione usa la selezione multipla pagine già presente.
+- Il pulsante + Aggiungi nella sidebar resta invariato.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.15.1 - Pulizia toolbar e layout compatto
+- Rimosso il pulsante Aggiungi dalla sezione File della toolbar.
+- Mantenuta l'aggiunta PDF dalla sidebar e dal menu contestuale delle miniature.
+- Gli strumenti nella toolbar ora mostrano solo l'icona.
+- Aggiunti title, aria-label e tooltip CSS per mostrare il nome completo al passaggio del mouse.
+- Aggiunte regole responsive per ridurre ingombro su schermi piccoli.
+- Il pulsante Esporta PDF resta nella sezione separata in alto a destra.
+- Non sono stati modificati export, font integrati, progetto .pdfstudio, rendering PDF o crop.
+
+V2.15 - Salva / Apri progetto .pdfstudio
+- Aggiunto pulsante Salva progetto nella sezione File.
+- Il pulsante Apri ora gestisce sia .pdf sia .pdfstudio.
+- Il campo file Apri accetta .pdf, .pdfstudio e application/pdf.
+- Aggiunto modulo js/project/01_project_file.js.
+- Aggiunta libreria JSZip da CDN per creare e leggere il contenitore .pdfstudio.
+- Il file .pdfstudio contiene project.json più i PDF sorgente binari nella cartella sources/.
+- Il progetto salva ordine pagine, pagine vuote, crop, rotazioni, annotazioni, gruppi, bookmark e impostazioni base.
+- Apertura progetto con validazione formato e versione.
+- Messaggi di stato per caricamento, ricostruzione e salvataggio progetto.
+- Backup locale mantenuto e non sostituito dal file progetto.
+- Esporta PDF non spostato e non modificato.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.14.1 - Compatibilità export font Nitti Grotesk
+- Modificato il metodo di incorporamento dei font personalizzati OTF durante l'export PDF.
+- Nitti Grotesk e gli altri font OpenType vengono incorporati come font completi invece che come subset.
+- Riduce gli avvisi di compatibilità su Nitti Grotesk Italic e Bold Italic in alcuni motori PDF.
+- Aggiornato test_export.html con controllo sul metodo di embed Nitti Grotesk.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.14 - Export PDF affidabile e test avanzati
+- Aggiunto report interno di esportazione con pagine, annotazioni per tipo, font custom usati, crop e rotazioni.
+- In modalità debug il report export viene incluso nella diagnostica.
+- Migliorata la robustezza dell'export per coordinate, dimensioni e opacità non valide.
+- Migliorato export testi con normalizzazione riquadro e line-height coerente.
+- Migliorato export di sfondo/contorno testo, evidenziazioni, rettangoli, ellissi, linee e frecce con valori numerici protetti.
+- Aggiornato test_export.html con test avanzato su 3 pagine, formati A4/A3, crop box, font integrati, evidenziazioni multi-riga e oggetti ruotati.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.13 - Ottimizzazione rendering e miniature
+- Ottimizzata la coda di rendering miniature con priorità, aggiornamento progressivo e limite coda in modalità PDF grande.
+- Aggiunto scheduling per le miniature visibili, riducendo il lavoro durante lo scroll laterale.
+- Rendering principale più stabile: annullamento render obsoleti, stato is-rendering e messaggi di stato più chiari.
+- Aggiunta queueRenderOverlay per ridurre render overlay ripetuti durante trascinamenti e modifiche live.
+- Le proprietà live aggiornano la miniatura corrente in ritardo e non rigenerano tutta la lista miniature.
+- Migliorata gestione PDF grandi con meno pre-render attorno alla pagina corrente.
+- Aggiunto controllo diagnostico per queueRenderOverlay, scheduleVisibleThumbRenders e applyLineProps.
+- Stabilizzato l'handler proprietà per Linea/Freccia.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.12.1 - Pulizia intestazioni proprietà
+- Rimossa la sezione Note V1 dal pannello proprietà.
+- Rimossa l'intestazione generica Strumento attivo dal pannello proprietà.
+- Rimossa l'intestazione generica Oggetto selezionato dal pannello proprietà.
+- Le sezioni principali mostrano direttamente il nome dello strumento attivo o dell'oggetto selezionato.
+- Rimossi i riquadri duplicati che ripetevano il nome dell'oggetto selezionato.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.12 - Pannello proprietà contestuale
+- Separata la sezione Linea/Freccia da quella delle forme con riempimento.
+- Linee e frecce mostrano solo colore linea e spessore linea.
+- Rettangoli ed ellissi mantengono bordo, riempimento, spessore e opacità fill.
+- Testi, evidenziazioni, crop e azioni oggetto mostrano solo le sezioni pertinenti.
+- Aggiunte sezioni richiudibili nel pannello proprietà.
+- Lo stato aperto/chiuso delle sezioni viene salvato in localStorage.
+- Nascosti i controlli di sfondo/contorno testo quando la relativa opzione è disattivata.
+- Migliorati i messaggi di stato durante la selezione degli oggetti.
+- Aggiornato test.html per caricare il modulo delle sezioni richiudibili.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.11 - Stabilizzazione generale + test export + favicon
+- Aggiunta icona app visibile nella scheda del browser tramite icons/app-icon.svg.
+- Aggiunto link favicon in index.html.
+- Rimossa dalla diagnostica la verifica obsoleta su toggleSidebarCollapsed.
+- Rimossa la stessa verifica obsoleta da test.html.
+- Migliorata la clonazione delle annotazioni nello storico Undo, includendo dati annidati come rects/points.
+- Aggiunto controllo diagnostico su fontkit quando sono presenti font personalizzati integrati.
+- Aggiunta pagina test_export.html per generare e validare manualmente un PDF di prova.
+- Aggiornato README con istruzioni per test_export.html.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.10.12 - Proprietà live e riquadro testo opzionale
+- Le proprietà degli oggetti selezionati vengono applicate subito, senza pulsante Applica proprietà.
+- Rimosso il pulsante Applica proprietà dal pannello Azioni elemento.
+- Aggiunti sfondo e contorno opzionali per i testi.
+- Lo sfondo testo può essere attivato/disattivato e regolato con colore e opacità.
+- Il contorno testo può essere attivato/disattivato e regolato con colore e spessore.
+- L'opacità fill delle forme è ora in percentuale con cursore e campo numerico sincronizzati.
+- Rimosse dall'interfaccia le azioni Importa font e Rimuovi font, non più necessarie per i font integrati.
+- Rimosso il modulo di importazione font locale non più necessario.
+- Il file js/config/00_custom_fonts.js non è stato modificato.
+
+V2.10.11 - Font integrati nel codice
+- Integrate di base nell'app le famiglie Century Gothic e Nitti Grotesk.
+- Aggiunti gli stili regular, bold, italic e bold italic per entrambe le famiglie.
+- Font incorporati come data URL nel file js/config/00_custom_fonts.js.
+- Nessuna importazione manuale necessaria per questi due font.
+- I font sono disponibili subito nella tendina insieme a Helvetica, Times Roman e Courier.
+- Anteprima ed esportazione PDF usano la stessa sorgente font, senza server locale.
+
+V2.10.10 - Font importabili senza server locale
+- Aggiunta importazione locale di font .ttf/.otf tramite pulsante Importa font.
+- I font importati vengono salvati in IndexedDB del browser e compaiono nella tendina font.
+- Anteprima testo con @font-face dinamico da data URL.
+- Esportazione PDF con font personalizzati importati tramite fontkit.
+- Riconoscimento automatico famiglie Century Gothic e Nitti Grotesk dai nomi file caricati.
+- Aggiunto pulsante Rimuovi font importati.
+- Nessun server locale necessario per usare i font importati.
+
+V2.10.9
+- Aggiunto supporto predisposto per font personalizzati .ttf/.otf.
+- Aggiunta cartella fonts/ con istruzioni.
+- Aggiunto file js/config/00_custom_fonts.js per registrare nuovi font.
+- Aggiunta gestione dinamica delle tendine font principale e menu rapido.
+- Aggiunto caricamento fontkit per incorporare font personalizzati in esportazione PDF.
+- Aggiornata esportazione testi per usare font standard o personalizzati.
+
+V2.10.8 - Rimozione Campo PDF e vincoli Shift forme
+- Rimosso lo strumento “Campo PDF” dalla toolbar.
+- Rimosso il layer e il modulo dedicati ai campi testo PDF compilabili.
+- Aggiunta logica centralizzata di vincolo forme con Shift durante l’inserimento.
+- Durante l’anteprima live: Rettangolo + Shift crea un quadrato perfetto.
+- Durante l’anteprima live: Cerchio/Ellisse + Shift crea un cerchio perfetto.
+- Durante l’anteprima live: Linea/Freccia + Shift blocca l’inserimento in orizzontale o verticale.
+- Il vincolo Shift funziona anche se Shift viene premuto o rilasciato dopo il primo click.
+
+V2.10.7 - Selezione multipla avanzata ed evidenziatore multi-area
+- Aggiunto rettangolo completo di selezione agli estremi degli oggetti selezionati.
+- Aggiunte maniglie sugli angoli del rettangolo multi-selezione per ridimensionare più oggetti insieme.
+- Il rettangolo multi-selezione può essere trascinato per spostare tutta la selezione.
+- Aggiunta possibilità di raggruppare e separare oggetti selezionati dal pannello azioni e dal menu tasto destro.
+- Le evidenziazioni create da una selezione testo multi-riga diventano un unico oggetto composto da più segmenti.
+- Un'evidenziazione multi-riga si seleziona, sposta, elimina e modifica con un solo comando.
+- Aggiunta proprietà “Fusione” per l’evidenziazione con opzione Moltiplica/Normale.
+- L’anteprima dell’evidenziazione usa esplicitamente mix-blend-mode: multiply quando impostata su Moltiplica.
+
+V2.10.6 - Campi testo PDF, evidenziatore separato e selezione multipla
+- Aggiunto strumento “Campo PDF” per modificare solo campi testo PDF reali/compilabili.
+- Nessuna modifica simulata del testo normale già stampato nel PDF.
+- Aggiunto layer dedicato per i campi testo PDF editabili.
+- Le modifiche ai campi testo PDF vengono applicate in esportazione tramite AcroForm quando il PDF lo permette.
+- Separata l’evidenziazione dalle proprietà dei rettangoli.
+- Aggiunte proprietà dedicate per evidenziazione: colore e opacità.
+- Migliorata la resa dell’evidenziatore in anteprima con effetto multiply per non coprire il testo.
+- Le evidenziazioni vengono esportate prima degli altri oggetti aggiunti, così restano dietro testi/forme inseriti dall’app.
+- Aggiunta selezione multipla degli oggetti tramite trascinamento con lo strumento Seleziona.
+- Aggiunto spostamento, copia, incolla, duplicazione ed eliminazione di più oggetti selezionati.
+- Rimosso file temporaneo residuo js/outline/01_custom_bookmarks.js.tmp.
+
+V2.10.4 - Zoom Ctrl+rotella e hover selezionabili
+- Aggiunto zoom dell’anteprima con Ctrl + rotella mouse.
+- Lo zoom con rotella mantiene il punto sotto al mouse il più stabile possibile.
+- Aggiunto glow leggero al passaggio su testi e forme selezionabili.
+- Corretto il cursore dei testi: ora mostra il cursore di selezione, salvo durante la modifica testo.
+
+V2.10.3 - Pulizia font e proprietà contestuali
+- Rimosso il font personalizzato introdotto nella V2.10.2.
+- Rimossa la cartella fonts/.
+- Rimosso lo script js/fonts/00_custom_fonts.js.
+- Rimosso fontkit dai riferimenti esterni.
+- Migliorato icons/cursors/select-shape.svg con una freccia più leggibile.
+- La sidebar proprietà ora mostra le proprietà dell’oggetto selezionato se presente.
+- In assenza di selezione, la sidebar mostra solo le proprietà coerenti con lo strumento attivo.
+
+V2.10.2 - Font, ritaglio, cursore e PDF misti
+- Aggiunta cartella fonts/ con README_FONT.txt.
+- Aggiunto supporto a fonts/custom.ttf e fonts/custom.otf.
+- Aggiunta voce "Font personalizzato" ai menu font.
+- Aggiunto caricamento e incorporamento font personalizzato con fontkit, se disponibile.
+- Riquadro ritaglia portato sopra annotazioni e forme.
+- Aggiunta cartella icons/cursors/ con select-shape.svg personalizzabile.
+- Aggiunto cursore SVG per selezione forme basato su hit-test geometrico.
+- Migliorata gestione pagine con dimensioni/orientamenti differenti e rotazione nativa PDF.
+- Esportazione con nome automatico: nome originale + " modificato".
+- In caso di più PDF caricati, richiesta nome file esportato.
+
+V2.10.1 - Selezione precisa forme e anteprima live stabile
+- Aggiunto modulo js/annotations/14_annotations_hit_test.js.
+- Linee e frecce selezionabili solo sulla geometria reale, con tolleranza.
+- Rettangoli e cerchi/ellissi selezionabili dal contorno.
+- Se il riempimento è visibile, rettangoli e cerchi/ellissi sono selezionabili anche dal riempimento.
+- Anteprima live delle forme non si interrompe passando sopra testi o forme già creati.
+- Nessuna modifica visiva a maniglie e selezione.
+
+V2.9.3 - Export progressivo e indice stabile
+- Rimosso il pulsante Aggiorna dall’indice.
+- Evitato il ripristino dell’indice originale durante l’esportazione.
+- Aggiunto modulo js/ui/08_export_progress.js.
+- Aggiunto popup di avanzamento esportazione.
+- Esportazione progressiva pagina per pagina.
+- Migliorata la gestione memoria: ogni PDF sorgente viene caricato una sola volta durante l’export.
+- Aggiunti messaggi di errore più chiari in caso di fallimento export.
+- I comandi dell’app vengono bloccati durante l’export e ripristinati al termine.
+
+V2.9.2 - Correzione indice e bookmark gerarchici
+- Rimossa la sidebar collassabile.
+- Rimossi pulsante e script di collasso sidebar.
+- Corretto collapse/expand dei sottoindici annidati.
+- Aggiunto inserimento bookmark prima/dopo/come sottoindice dal menu tasto destro.
+- Aggiunta rinomina/rimozione anche dei bookmark originali nella struttura modificabile.
+- Export PDF aggiornato per mantenere la gerarchia dei bookmark.
+- Backup locale aggiornato con struttura indice e stato di apertura rami.
+
+V2.9.1 - Sidebar indice e bookmark esportabili
+- Aggiunta sidebar realmente collassabile con freccia.
+- Ingrandita la freccia/chevron dell’indice.
+- Aggiunto menu tasto destro nella vista Indice.
+- Aggiunta creazione bookmark sulla pagina corrente.
+- Aggiunta rinomina bookmark personalizzati.
+- Aggiunta rimozione bookmark personalizzati.
+- Aggiunto salvataggio bookmark nel backup locale.
+- Aggiunta esportazione bookmark nel PDF finale.
+- Aggiunti moduli js/ui/07_sidebar_collapse.js, js/outline/01_custom_bookmarks.js e js/outline/02_export_bookmarks.js.
+
+V2.9 - Sidebar Anteprime / Indice PDF
+- Aggiunto toggle Anteprime / Indice nella sidebar sinistra.
+- Aggiunto modulo js/outline/00_pdf_outline.js.
+- Lettura degli outline/bookmark PDF tramite PDF.js.
+- Navigazione alla pagina collegata cliccando una voce dell'indice.
+- Fallback con messaggio se il PDF non contiene indice navigabile.
+
+V2.8 - Prestazioni PDF grandi
+- Aggiunta cache PDF.js condivisa tra render principale e miniature.
+- Aggiunto modulo js/pdf/04_pdf_cache.js.
+- Miniature renderizzate progressivamente invece che tutte insieme.
+- Aggiunta coda rendering miniature.
+- Render principale protetto con token per evitare glitch da render vecchi.
+- Modalità PDF grande automatica oltre soglia pagine/dimensione.
+- Backup locale meno aggressivo sui PDF grandi.
+- Cache base64 per non riconvertire i PDF sorgente a ogni backup.
+
+V2.7.3 - Icone strumenti personalizzabili
+- Aggiunta cartella icons/tools/.
+- Spostate le icone strumenti in file SVG separati.
+- La toolbar ora carica le icone da icons/tools/.
+- Aggiunto README_ICONE.txt con istruzioni per sostituire le icone.
+
+V2.7.2 - Icone SVG strumenti
+- Aggiunte icone SVG inline ai pulsanti strumenti della toolbar.
+- Mantenute le etichette testuali per leggibilità.
+- Nessuna modifica alla logica dei pulsanti o degli strumenti.
+
+V2.7.1 - Restyling toolbar piatta
+- Rimossi i box esterni dei gruppi toolbar.
+- Toolbar resa più piatta e continua.
+- Gruppi separati da divisori verticali sottili.
+- Etichette gruppo rese più leggere.
+- Pulsanti toolbar resi più compatti e coerenti.
+- Nessuna modifica alla logica dei comandi.
+
+V2.7 - Pulizia UI e stabilizzazione
+- Riorganizzata toolbar superiore in gruppi logici: File, Pagine, Strumenti, Azioni, Esporta.
+- Pulita la sidebar pagine con miniature più compatte.
+- Le azioni miniature sono meno invasive e compaiono al passaggio mouse/selezione.
+- Il pulsante finale + è diventato "+ Aggiungi".
+- Riorganizzato il pannello proprietà con sezione "Oggetto selezionato".
+- Nessuna modifica alla selezione/maniglie degli oggetti.
+- Controllati residui Evidenziatore nei file applicativi.
+
+V2.6.1 - Rimozione evidenziatore
+- Rimosso lo strumento Evidenziatore introdotto nella V2.6 sperimentale.
+- Ripristinata la versione stabile precedente senza evidenziatore.
+- Nessuna modifica alle funzioni consolidate: testi, forme, pagine, rotazione, menu tasto destro e backup locale restano invariati.
+
+V2.5 - Backup locale automatico
+- Aggiunto backup locale automatico in IndexedDB.
+- Il backup salva lo stato di lavoro corrente nel browser, senza creare file progetto manuali.
+- All'avvio, se esiste un lavoro non salvato, l'app propone Ripristina o Elimina backup.
+- Il backup include pagine, ordine, ritagli, annotazioni, rotazioni, pagine vuote e sorgenti PDF necessarie al ripristino.
+- Il backup viene aggiornato automaticamente dopo modifiche e navigazione.
+- Quando si apre un nuovo PDF, il vecchio backup locale viene pulito.
+- Quando si esporta il PDF completo, il backup locale viene eliminato.
+
+V2.4.3 - Menu testo compatto
+- Sostituita la tendina stile nel menu tasto destro con pulsanti B/I/S.
+- Aggiunto supporto al sottolineato in anteprima, miniature ed esportazione base.
+- Aggiunte icone SVG per l'allineamento testo nel menu.
+- Il menu tasto destro resta aperto durante modifica font, dimensione e controlli testo.
+- Migliorata la gestione dello stile misto grassetto/corsivo/sottolineato.
+
+V2.4.2 - Toolbar nel menu tasto destro
+- Rimossa/disattivata la toolbar flottante sopra gli oggetti.
+- Aggiunti i controlli rapidi testo nel menu tasto destro.
+- Aggiunti i controlli rapidi forme nel menu tasto destro.
+- Il menu tasto destro ora permette di modificare font, dimensione, colore, stile e allineamento testo.
+- Il menu tasto destro ora permette di modificare spessore, colore bordo, riempimento e opacità forme.
+
+V2.4.1 - Maniglie ruotate e toolbar flottanti
+- Le maniglie degli oggetti ruotano e si posizionano coerentemente con l'oggetto ruotato.
+- L'icona/maniglia di rotazione segue la rotazione dell'oggetto.
+- Le maniglie di linea e freccia supportano Shift per vincolare l'angolo a scatti da 15°.
+- Aggiunta toolbar flottante orizzontale sopra i testi per font, colore, stile, dimensione e allineamento.
+- Aggiunta toolbar flottante orizzontale sopra le forme per spessore, bordo, riempimento e opacità.
+- Aggiunto modulo js/ui/06_floating_toolbar.js.
+
+V2.4 - Rotazione oggetti e pannello proprietà intelligente
+- Aggiunta rotazione per testi, rettangoli e cerchi/ellissi.
+- Aggiunto campo Rotazione nel pannello proprietà.
+- Aggiunta maniglia di rotazione sopra l’oggetto selezionato.
+- Con Shift durante il trascinamento la rotazione scatta ogni 15°.
+- Esportazione PDF aggiornata per mantenere la rotazione degli oggetti.
+- Anteprime miniature aggiornate con rotazione oggetti.
+- Aggiunti allineamenti rapidi solo per testi nel menu tasto destro, con icone SVG inline.
+- Pannello proprietà reso più intelligente: mostra solo sezioni utili per tool/oggetto selezionato.
+
+V2.3.4 - Navigazione sidebar pulita
+- Riorganizzato il controllo pagina nella sidebar con layout: Navigazione [←] Pagina [#] / totale [→].
+- Rimossa l’indicazione pagina duplicata dalla barra sopra il render PDF.
+- Aggiunta navigazione stabile con Invio nel campo pagina.
+- Ripulita la grafica del blocco navigazione sidebar.
+
+V2.3.3 - Navigazione pagina in sidebar
+- Ripristinata la posizione originale dei pulsanti miniature ↑ / ↓ / Elimina.
+- Spostato il controllo Pagina # di # nella sidebar sinistra sopra le anteprime.
+- Spostate nella sidebar sinistra le frecce pagina precedente/successiva.
+- Premendo Invio nel campo pagina ora si naviga correttamente alla pagina scelta.
+- Il valore inserito viene limitato automaticamente tra pagina 1 e ultima pagina.
+
+V2.3.1 - Fix miniature dopo eliminazione
+- Corretto problema delle miniature eliminate che restavano visibili sopra pagina 1.
+- La sidebar miniature viene ora ricomposta dal DOM corrente senza ridisegnare inutilmente i canvas già in cache.
+- Aggiunta rimozione esplicita della miniatura dalla DOM cache quando una pagina viene eliminata.
+
+V2.3 - Gestione pagine avanzata
+- Aggiunta selezione multipla pagine nelle miniature.
+- Ctrl/Cmd + click aggiunge/rimuove pagine dalla selezione.
+- Shift + click seleziona intervalli.
+- Elimina agisce sulle pagine selezionate.
+- Aggiunta rotazione pagine dal menu tasto destro sulle miniature.
+- Aggiunto menu tasto destro sulle miniature.
+- Aggiunto pulsante + in fondo alle miniature per aggiungere pagina vuota o PDF alla fine.
+- Aggiunta pagina vuota prima/dopo tramite menu tasto destro.
+- Inserimento PDF prima/dopo tramite menu tasto destro.
+- Esportazione delle sole pagine selezionate.
+- Migliorata evidenza pagina corrente, pagine selezionate e pagine ruotate.
+
+V2.2.3 - Doppio click testo stabile
+- Corretto nuovamente il doppio click sui testi.
+- La selezione non ridisegna più l'overlay se l'oggetto è già selezionato.
+- Il secondo mousedown su un testo apre direttamente l'editing.
+- Evitata la dipendenza dal dblclick generato sullo stesso nodo DOM.
+- Evitato doppio push nello storico se il testo è già in editing.
+
+V2.2.2 - Doppio click testo
+- Corretto il doppio click sui riquadri testo.
+- Lo spostamento oggetto non parte più al semplice mousedown.
+- Lo spostamento parte solo dopo una soglia minima di trascinamento.
+- Evitato il refresh dell'overlay prima dell'evento dblclick.
+- Migliorato il cursore sui testi modificabili.
+
+V2.2.1 - Anteprima live e ritorno automatico strumento
+- Reintrodotta anteprima live delle forme durante il secondo punto.
+- Aggiunto modulo js/annotations/10_annotations_live_preview.js.
+- Dopo inserimento forma lo strumento torna automaticamente a Seleziona / Sposta.
+- Dopo inserimento testo lo strumento torna automaticamente a Seleziona / Sposta.
+- Lo strumento torna a Seleziona mantenendo selezionato l'oggetto appena creato.
+- Esc annulla il punto iniziale e l'anteprima live.
+
+V2.2 - Gestione oggetti
+- Aggiunta duplicazione oggetto selezionato con Ctrl/Cmd + D.
+- Aggiunta copia oggetto con Ctrl/Cmd + C.
+- Aggiunta incolla oggetto con Ctrl/Cmd + V.
+- Aggiunto menu contestuale con tasto destro sugli oggetti.
+- Aggiunte azioni livelli: porta avanti, manda dietro, primo piano, sfondo.
+- Aggiunta opzione blocca/sblocca oggetto dal menu contestuale.
+- Oggetti bloccati non si spostano, non si ridimensionano e non si eliminano.
+- Rimosso bordo rosso di selezione sulle forme.
+- Rettangolo: maniglie agli angoli.
+- Linea/freccia: maniglie agli apici.
+- Cerchio/ellisse: maniglie sulla circonferenza.
+- Eliminazione oggetto più sicura.
+
+PDF Studio - CHANGELOG
+
+Versione 3.7.6
+- L'altezza minima dei testi inseriti ora segue la dimensione del carattere invece di usare un limite fisso.
+- Uniformati i margini verticali del testo tra editor, anteprime ed esportazione.
+- Nel pannello di esportazione, Esporta salva direttamente nei Download.
+- Aggiunto Esporta in… per scegliere il file di destinazione o la cartella quando si esportano più immagini.
+
+Versione 3.7.5
+- Corretto il rendering della fusione Moltiplica per le evidenziazioni nell'editor.
+- La parte visiva dell'evidenziazione ora si fonde direttamente con il canvas PDF.
+- Selezione, trascinamento, maniglie e modalità Normale restano invariati.
+
+Versione 3.7.4
+- La selezione del testo nativo PDF viene rimossa quando si seleziona un oggetto.
+- Un clic in un punto vuoto della pagina deseleziona il testo precedentemente selezionato.
+- Un nuovo trascinamento sopra il testo continua a sostituire naturalmente la selezione precedente.
+
+Versione 3.7.3
+- Quando cambia la pagina corrente, l'elenco delle anteprime scorre automaticamente fino alla miniatura selezionata.
+- Lo scorrimento usa il movimento minimo necessario e non sposta l'elenco se la miniatura è già visibile.
+- Tornando dall'indice PDF alle anteprime, la pagina corrente viene mostrata immediatamente.
+
+V2.1 - Stabilità e diagnostica
+- Aggiunto CHANGELOG.txt.
+- Aggiunto TODO.txt.
+- Aggiunto test.html per controlli automatici base.
+- Aggiunto modulo js/core/98_diagnostics.js.
+- Aggiunta modalità diagnostica opzionale con index.html?debug=1.
+- Aggiunti toast non invasivi per errori tecnici.
+- Aggiunto report diagnostico JSON generabile da console con PDFStudio.downloadDiagnosticsReport().
+- Migliorato input file: ora lo stesso PDF può essere ricaricato senza dover scegliere prima un file diverso.
+- Aggiunti log diagnostici per caricamento PDF e rendering pagina.
+- Mantenuta apertura diretta da index.html senza server locale.
+
+V2.0 - Modulare avanzata
+- Suddiviso JS in cartelle funzionali.
+- Rimosso app.js monolitico.
+- Mantenuta compatibilità senza server locale.
+
+V1.9 - Modulare
+- Prima modularizzazione in più file JS.
+
+V2.10.5 - Evidenziatore testo originale
+- Aggiunto strumento Evidenzia nella toolbar.
+- Aggiunto text layer PDF.js invisibile per selezionare il testo già presente nel PDF.
+- La selezione del testo originale crea evidenziazioni semi-trasparenti esportabili.
+- Le evidenziazioni vengono renderizzate in anteprima, miniature ed export PDF.
+- Le evidenziazioni create sono selezionabili/eliminabili come oggetti.
+
+
+V2.20 — Nudge tastiera + PDF da immagini
+- Aggiunto spostamento preciso con frecce: 1 px, Shift+frecce: 10 px.
+- Migliorata duplicazione pagina: copia profonda di annotazioni, immagini, gruppi e proprietà.
+- Aggiunta apertura/inserimento immagini come pagine PDF: PNG, JPG/JPEG, WEBP, HEIC/HEIF se supportati dal browser.
+- Il pulsante Apri può creare un documento partendo solo da immagini o combinare PDF + immagini.
+
+V2.22 - Copia/Incolla tra pagine e clipboard esterna
+- Potenziato Ctrl/Cmd + C per copiare selezioni multiple, gruppi, immagini e proprietà complete.
+- Potenziato Ctrl/Cmd + V per incollare sulla pagina corrente, anche partendo da una pagina diversa.
+- Aggiunto Ctrl/Cmd + X per tagliare gli oggetti selezionati non bloccati.
+- Confermato Ctrl/Cmd + D come duplicazione rapida con offset.
+- Aggiunta copia profonda con nuovi ID oggetto e nuovi ID gruppo per evitare riferimenti condivisi.
+- Aggiunto incolla da appunti esterni: immagini come oggetti immagine, testo come campo testo modificabile.
+- Aggiunto messaggio chiaro quando gli appunti contengono formati proprietari non leggibili dal browser.
+- Le immagini da appunti in formati non PDF-safe vengono convertite in PNG quando possibile.
+
+V2.24.1 — Bug fix sidebar, toolbar e pagine immagine
+- Rimosso lo scroll della toolbar principale.
+- Il pannello Libreria ora sostituisce davvero il pannello Proprietà durante l'uso.
+- Le pagine create direttamente da immagine usano l'immagine come sfondo pagina non selezionabile/modificabile.
+- Corretto ordine export per mantenere lo sfondo immagine sotto annotazioni e oggetti.
+Versione 3.7.2
+- Aggiunta nelle Impostazioni l'informazione della versione installata.
+- Aggiunto il pulsante Forza aggiornamento per reinstallare i file della PWA e ricreare la cache offline.
+- L'aggiornamento forzato conserva impostazioni, librerie, progetti e backup locali.
+- Il backup locale viene aggiornato prima del riavvio dell'app.
+
+Versione 3.7.1
+- Lo strumento Seleziona mostra la freccia standard sopra pagina e oggetti.
+- Il cursore a I compare automaticamente soltanto sopra il testo nativo PDF o il testo inserito.
+- Le maniglie mantengono i cursori direzionali di ridimensionamento.
+
+Versione 3.7.0
+- Aggiunta ricerca testuale globale nel PDF con Ctrl+F.
+- Navigazione ciclica fra risultati con Invio, Shift+Invio, F3 e pulsanti avanti/indietro.
+- Evidenziate tutte le occorrenze nella pagina, con indicazione distinta del risultato attivo.
+- Ricerca progressiva e annullabile sui documenti grandi, con cache del testo già estratto.
+
+Versione 3.6.40
+- La selezione del testo nativo è ora integrata nello strumento Seleziona, senza un pulsante separato.
+- Il trascinamento parte come selezione testuale quando inizia sopra il testo PDF e come riquadro di selezione quando inizia nello spazio vuoto.
+- Gli oggetti inseriti nell'editor mantengono la priorità per selezione, spostamento e modifica.
+
+Versione 3.6.39
+- Aggiunto lo strumento "Seleziona testo" per selezionare e copiare il testo nativo incorporato nei PDF.
+- Separata la selezione testuale dalla funzione Evidenzia, che continua a creare annotazioni evidenziatore.
+- Il livello testo ora resta sincronizzato con zoom, ritaglio visibile e rotazione senza bloccare gli altri strumenti.
+- Ctrl+C usa gli appunti di sistema quando è selezionato testo PDF e continua a copiare gli oggetti negli altri strumenti.

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>PDF Studio - Test export avanzato</title>
+  <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml" />
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; margin: 28px; color: #222; }
+    h1 { margin: 0 0 8px; }
+    .hint { color: #666; margin-bottom: 18px; max-width: 900px; line-height: 1.45; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    button { padding: 10px 14px; border: 1px solid #cfcfcf; border-radius: 8px; background: #fff; cursor: pointer; }
+    button.primary { background: #d71920; color: #fff; border-color: #d71920; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    #summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; max-width: 900px; margin: 12px 0; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 10px; background: #fafafa; }
+    .card strong { display: block; font-size: 18px; }
+    #log { white-space: pre-wrap; background: #f5f5f5; border: 1px solid #ddd; border-radius: 10px; padding: 14px; margin-top: 16px; min-height: 260px; max-width: 980px; }
+    .ok { color: #107c10; font-weight: 700; }
+    .ko { color: #d71920; font-weight: 700; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script src="https://unpkg.com/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.js"></script>
+  <script src="js/core/00_namespace.js"></script>
+  <script src="js/config/00_custom_fonts.js"></script>
+  <script src="js/core/03_utils_base.js"></script>
+  <script src="js/core/04_utils_color.js"></script>
+  <script src="js/core/05_utils_geometry.js"></script>
+  <script src="js/core/07_font_manager.js"></script>
+  <script src="js/pdf/02_pdf_export_core.js"></script>
+  <script src="js/pdf/03_pdf_export_annotations.js"></script>
+</head>
+<body>
+  <h1>PDF Studio - Test export avanzato</h1>
+  <div class="hint">
+    Test manuale rapido per controllare l'esportazione di testi, font integrati, sfondo/contorno testo, evidenziazioni multi-riga,
+    rettangoli, ellissi, linee, frecce, rotazioni, crop box, formati pagina misti, contorni tratteggiati/puntinati/penna e retini. Non modifica l'app principale.
+  </div>
+
+  <div class="actions">
+    <button class="primary" id="runBtn">Esegui test export avanzato</button>
+    <button id="downloadBtn" disabled>Scarica PDF test</button>
+  </div>
+
+  <div id="summary"></div>
+  <div id="log">Pronto.</div>
+
+  <script>
+    const log = document.getElementById("log");
+    const summary = document.getElementById("summary");
+    const downloadBtn = document.getElementById("downloadBtn");
+    let lastBytes = null;
+
+    function write(message, type = "") {
+      const prefix = type === "ok" ? "OK  " : type === "ko" ? "KO  " : "•   ";
+      log.textContent += "\n" + prefix + message;
+    }
+
+    function setSummary(items) {
+      summary.innerHTML = items.map(item => `
+        <div class="card"><strong>${item.value}</strong><span>${item.label}</span></div>
+      `).join("");
+    }
+
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+      write(message, "ok");
+    }
+
+    function makePageInfo(width, height, annotations = [], extra = {}) {
+      return {
+        width,
+        height,
+        blank: true,
+        annotations,
+        ...extra
+      };
+    }
+
+    function setupAppLibs() {
+      const App = window.PDFStudio;
+      App.state = App.state || {};
+      App.libs = {
+        PDFDocument: PDFLib.PDFDocument,
+        rgb: PDFLib.rgb,
+        degrees: PDFLib.degrees,
+        StandardFonts: PDFLib.StandardFonts,
+        fontkit: window.fontkit || window.Fontkit || null
+      };
+      return App;
+    }
+
+    async function createFontResolver(App, doc) {
+      const standardCache = new Map();
+      const customCache = new Map();
+
+      async function getStandard(name, style) {
+        const key = `${name}-${style}`;
+        if (standardCache.has(key)) return standardCache.get(key);
+
+        const StandardFonts = PDFLib.StandardFonts;
+        let fontName = StandardFonts.Helvetica;
+        if (name === "Helvetica" && style === "bold") fontName = StandardFonts.HelveticaBold;
+        if (name === "Helvetica" && style === "italic") fontName = StandardFonts.HelveticaOblique;
+        if (name === "Helvetica" && style === "bolditalic") fontName = StandardFonts.HelveticaBoldOblique;
+        if (name === "TimesRoman" && style === "regular") fontName = StandardFonts.TimesRoman;
+        if (name === "TimesRoman" && style === "bold") fontName = StandardFonts.TimesRomanBold;
+        if (name === "TimesRoman" && style === "italic") fontName = StandardFonts.TimesRomanItalic;
+        if (name === "TimesRoman" && style === "bolditalic") fontName = StandardFonts.TimesRomanBoldItalic;
+        if (name === "Courier" && style === "regular") fontName = StandardFonts.Courier;
+        if (name === "Courier" && style === "bold") fontName = StandardFonts.CourierBold;
+        if (name === "Courier" && style === "italic") fontName = StandardFonts.CourierOblique;
+        if (name === "Courier" && style === "bolditalic") fontName = StandardFonts.CourierBoldOblique;
+
+        const font = await doc.embedFont(fontName);
+        standardCache.set(key, font);
+        return font;
+      }
+
+      return async function getFont(name, style) {
+        const normalizedStyle = App.normalizePdfFontStyle(style);
+        const fontDef = App.getFontDefinition?.(name) || { value: "Helvetica", standard: true };
+        const key = `${fontDef.value}-${normalizedStyle}`;
+
+        if (fontDef.standard) return getStandard(fontDef.value, normalizedStyle);
+
+        if (!App.libs.fontkit) return getStandard("Helvetica", normalizedStyle);
+        if (!doc.__pdfStudioFontkitRegistered) {
+          doc.registerFontkit(App.libs.fontkit);
+          doc.__pdfStudioFontkitRegistered = true;
+        }
+
+        if (customCache.has(key)) return customCache.get(key);
+        const fontFile = App.getCustomFontFileForStyle(fontDef, normalizedStyle);
+        if (!fontFile) return getStandard("Helvetica", normalizedStyle);
+
+        const bytes = await App.fontResourceToArrayBuffer(fontFile);
+        const embedOptions = App.getCustomFontEmbedOptions?.(fontDef, fontFile) || { subset: true };
+        const font = await doc.embedFont(bytes, { subset: embedOptions.subset !== false });
+        customCache.set(key, font);
+        return font;
+      };
+    }
+
+    async function drawPage(App, page, pageInfo, getFont) {
+      const pageHeight = page.getHeight();
+      page.drawText(`Pagina test ${Math.round(page.getWidth())}x${Math.round(page.getHeight())}`, {
+        x: 34,
+        y: pageHeight - 32,
+        size: 10,
+        font: await getFont("Helvetica", "regular"),
+        color: PDFLib.rgb(0.35, 0.35, 0.35)
+      });
+
+      const ordered = [
+        ...pageInfo.annotations.filter(ann => ann.type === "highlight"),
+        ...pageInfo.annotations.filter(ann => ann.type !== "highlight")
+      ];
+
+      for (const ann of ordered) {
+        if (ann.type === "highlight") App.exportHighlight(page, ann, pageHeight);
+        if (ann.type === "text") await App.exportText(page, ann, pageHeight, getFont);
+        if (ann.type === "rect") App.exportRect(page, ann, pageHeight);
+        if (ann.type === "ellipse") App.exportEllipse(page, ann, pageHeight);
+        if (ann.type === "line" || ann.type === "arrow") App.exportLine(page, ann, pageHeight);
+        if (ann.type === "image") await App.exportImage(page, ann, pageHeight, doc);
+      }
+    }
+
+    async function runExportTest() {
+      log.textContent = "Avvio test export avanzato...";
+      summary.innerHTML = "";
+      downloadBtn.disabled = true;
+      lastBytes = null;
+
+      try {
+        const App = setupAppLibs();
+        assert(!!window.PDFLib, "PDF-Lib caricato");
+        assert(!!App.exportText && !!App.exportRect && !!App.exportLine, "Funzioni export disponibili");
+        assert(Array.isArray(App.customFonts) && App.customFonts.length >= 2, "Font integrati rilevati");
+
+        const doc = await PDFLib.PDFDocument.create();
+        const getFont = await createFontResolver(App, doc);
+
+        const pages = [
+          makePageInfo(595, 842, [
+            { type: "highlight", rects: [{ x: 54, y: 84, w: 280, h: 18 }, { x: 54, y: 108, w: 190, h: 18 }], fill: "#ffd400", opacity: 0.34 },
+            { type: "text", x: 54, y: 145, w: 360, h: 82, text: "Century Gothic Bold\ncon sfondo e contorno", fontFamily: "CenturyGothic", fontStyle: "bold", fontSize: 23, color: "#1f1f1f", align: "left", bgEnabled: true, bgFill: "#fff1f1", bgOpacity: 0.9, borderEnabled: true, borderStroke: "#d71920", borderWidth: 1.5 },
+            { type: "text", x: 54, y: 250, w: 360, h: 64, text: "Nitti Grotesk Italic", fontFamily: "NittiGrotesk", fontStyle: "italic", fontSize: 22, color: "#1f1f1f", align: "center", bgEnabled: false, borderEnabled: false },
+            { type: "rect", x: 54, y: 345, w: 130, h: 76, stroke: "#d71920", fill: "#ffffff", strokeWidth: 2, opacity: 0.35, rotation: 0 },
+            { type: "ellipse", x: 220, y: 345, w: 130, h: 76, stroke: "#d71920", fill: "#ffffff", strokeWidth: 2, opacity: 0.25, rotation: 0 },
+            { type: "line", x1: 54, y1: 470, x2: 250, y2: 470, stroke: "#d71920", strokeWidth: 3 },
+            { type: "arrow", x1: 54, y1: 520, x2: 250, y2: 520, stroke: "#d71920", strokeWidth: 3 }
+          ]),
+          makePageInfo(842, 595, [
+            { type: "text", x: 58, y: 70, w: 390, h: 74, text: "Pagina A4 orizzontale\noggetto ruotato", fontFamily: "Helvetica", fontStyle: "bolditalic", fontSize: 24, color: "#1f1f1f", align: "left", bgEnabled: true, bgFill: "#f7f7f7", bgOpacity: 1, borderEnabled: true, borderStroke: "#d71920", borderWidth: 1, rotation: 8 },
+            { type: "rect", x: 520, y: 100, w: 170, h: 90, stroke: "#d71920", fill: "#ffffff", strokeWidth: 2, opacity: 0.3, rotation: 12 },
+            { type: "ellipse", x: 520, y: 240, w: 170, h: 90, stroke: "#d71920", fill: "#ffffff", strokeWidth: 2, opacity: 0.22, rotation: -10 },
+            { type: "highlight", rects: [{ x: 58, y: 190, w: 340, h: 20 }, { x: 58, y: 218, w: 260, h: 20 }], fill: "#ffd400", opacity: 0.3 }
+          ], { rotation: 0 }),
+          makePageInfo(1191, 842, [
+            { type: "text", x: 84, y: 92, w: 520, h: 70, text: "A3 orizzontale con crop box", fontFamily: "NittiGrotesk", fontStyle: "bolditalic", fontSize: 30, color: "#1f1f1f", align: "left", bgEnabled: false, borderEnabled: false },
+            { type: "arrow", x1: 84, y1: 220, x2: 520, y2: 220, stroke: "#d71920", strokeWidth: 4 },
+            { type: "rect", x: 84, y: 300, w: 360, h: 180, stroke: "#d71920", fill: "#ffffff", strokeWidth: 3, opacity: 0.18, rotation: 0 }
+          ], { crop: { x: 40, y: 40, w: 900, h: 640 } }),
+          makePageInfo(842, 595, [
+            { type: "text", x: 40, y: 40, w: 620, h: 44, text: "Test stili forma: contorni e retini", fontFamily: "Helvetica", fontStyle: "bold", fontSize: 20, color: "#1f1f1f", align: "left", bgEnabled: false, borderEnabled: false },
+            { type: "rect", x: 40, y: 110, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "solid", fillStyle: "diag1", hatchStyle: "precise", rotation: 0 },
+            { type: "rect", x: 190, y: 110, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "dashed", fillStyle: "diag2", hatchStyle: "precise", rotation: 0 },
+            { type: "rect", x: 340, y: 110, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "dotted", fillStyle: "cross", hatchStyle: "pen", rotation: 0 },
+            { type: "rect", x: 490, y: 110, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "pen", fillStyle: "dots", hatchStyle: "precise", rotation: 0 },
+            { type: "ellipse", x: 40, y: 240, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "solid", fillStyle: "diag1", hatchStyle: "precise", rotation: 0 },
+            { type: "ellipse", x: 190, y: 240, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "dashed", fillStyle: "diag2", hatchStyle: "precise", rotation: 0 },
+            { type: "ellipse", x: 340, y: 240, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "dotted", fillStyle: "cross", hatchStyle: "pen", rotation: 0 },
+            { type: "ellipse", x: 490, y: 240, w: 120, h: 78, stroke: "#d71920", fill: "#1f5cff", strokeWidth: 3, opacity: 0.35, strokeStyle: "pen", fillStyle: "dots", hatchStyle: "precise", rotation: 0 },
+            { type: "line", x1: 40, y1: 410, x2: 180, y2: 410, stroke: "#d71920", strokeWidth: 4, strokeStyle: "solid" },
+            { type: "line", x1: 210, y1: 410, x2: 350, y2: 410, stroke: "#d71920", strokeWidth: 4, strokeStyle: "dashed" },
+            { type: "line", x1: 380, y1: 410, x2: 520, y2: 410, stroke: "#d71920", strokeWidth: 4, strokeStyle: "dotted" },
+            { type: "arrow", x1: 550, y1: 410, x2: 710, y2: 410, stroke: "#d71920", strokeWidth: 4, strokeStyle: "pen" }
+          ])
+        ];
+
+        const report = App.createExportReport?.(pages);
+        assert(report.pages === 4, "Report export: 4 pagine");
+        assert(report.annotations >= 26, "Report export: annotazioni e stili forma conteggiati");
+        assert(report.customFonts.includes("Century Gothic") && report.customFonts.includes("Nitti Grotesk"), "Report export: font custom conteggiati");
+        assert(App.getCustomFontEmbedOptions?.(App.getFontDefinition?.("NittiGrotesk"), App.getCustomFontFileForStyle?.(App.getFontDefinition?.("NittiGrotesk"), "italic"))?.subset === false, "Compatibilità font: Nitti Grotesk esportato senza subset");
+
+        for (const pageInfo of pages) {
+          const page = doc.addPage([pageInfo.width, pageInfo.height]);
+          if (pageInfo.crop) {
+            page.setCropBox(pageInfo.crop.x, pageInfo.height - pageInfo.crop.y - pageInfo.crop.h, pageInfo.crop.w, pageInfo.crop.h);
+          }
+          await drawPage(App, page, pageInfo, getFont);
+        }
+
+        lastBytes = await doc.save();
+        App.finalizeExportReport?.(report, lastBytes, "pdf_studio_export_advanced_test.pdf");
+
+        const reloaded = await PDFLib.PDFDocument.load(lastBytes);
+        assert(reloaded.getPageCount() === 4, "PDF riletto: numero pagine corretto");
+        assert(lastBytes.length > 3000, "PDF generato con dimensione valida");
+
+        const sizes = reloaded.getPages().map(page => `${Math.round(page.getWidth())}x${Math.round(page.getHeight())}`).join(", ");
+        write(`Formati pagine: ${sizes}`, "ok");
+        write(`Dimensione file: ${lastBytes.length} byte`, "ok");
+
+        setSummary([
+          { label: "Pagine test", value: report.pages },
+          { label: "Annotazioni", value: report.annotations },
+          { label: "Testi", value: report.byType.text },
+          { label: "Evidenziazioni", value: report.byType.highlight },
+          { label: "Font custom", value: report.customFonts.length },
+          { label: "Dimensione PDF", value: `${Math.round(lastBytes.length / 1024)} KB` }
+        ]);
+
+        downloadBtn.disabled = false;
+      } catch (error) {
+        write(error.message || String(error), "ko");
+        console.error(error);
+      }
+    }
+
+    document.getElementById("runBtn").addEventListener("click", runExportTest);
+    downloadBtn.addEventListener("click", () => {
+      if (!lastBytes) return;
+      const blob = new Blob([lastBytes], { type: "application/pdf" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "pdf_studio_export_advanced_test.pdf";
+      link.click();
+      URL.revokeObjectURL(link.href);
+    });
+  </script>
+</body>
+</html>

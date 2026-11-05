@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#d71920" />
+  <meta name="application-name" content="PDF Studio" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <title>PDF Studio</title>
+
+  <link rel="icon" href="icons/app-icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icons/app-icon-192.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="mobile.css" />
+
+  <!-- Librerie incluse nell'app per l'utilizzo completamente offline -->
+  <script defer src="vendor/pdf.min.js"></script>
+  <script defer src="vendor/pdf-lib.min.js"></script>
+  <script defer src="vendor/fontkit.umd.min.js"></script>
+  <script defer src="vendor/jszip.min.js"></script>
+  <script defer src="js/core/00_namespace.js"></script>
+  <script defer src="js/config/00_custom_fonts.js"></script>
+  <script defer src="js/core/01_state.js"></script>
+  <script defer src="js/core/02_dom.js"></script>
+  <script defer src="js/core/03_utils_base.js"></script>
+  <script defer src="js/core/04_utils_color.js"></script>
+  <script defer src="js/core/05_utils_geometry.js"></script>
+  <script defer src="js/core/06_history.js"></script>
+  <script defer src="js/core/07_font_manager.js"></script>
+  <script defer src="js/core/08_maintenance.js"></script>
+  <script defer src="js/ui/00_status.js"></script>
+  <script defer src="js/ui/01_page_controls.js"></script>
+  <script defer src="js/ui/02_zoom_controls.js"></script>
+  <script defer src="js/pdf/04_pdf_cache.js"></script>
+  <script defer src="js/pdf/07_pdf_native_objects_engine.js"></script>
+  <script defer src="js/pdf/07b_pdf_native_objects_async.js"></script>
+  <script defer src="js/pdf/08_pdf_native_objects_ui.js"></script>
+  <script defer src="js/pdf/00_pdf_loader.js"></script>
+  <script defer src="js/pdf/01_pdf_main_render.js"></script>
+  <script defer src="js/pdf/05_pdf_text_layer.js"></script>
+  <script defer src="js/pdf/05a_pdf_native_annotations.js"></script>
+  <script defer src="js/pdf/06_pdf_search.js"></script>
+  <script defer src="js/ui/08_export_progress.js"></script>
+  <script defer src="js/ui/09_custom_dialogs.js"></script>
+  <script defer src="js/pdf/02_pdf_export_core.js"></script>
+  <script defer src="js/pdf/03_pdf_export_annotations.js"></script>
+  <script defer src="js/ui/10_document_actions.js"></script>
+  <script defer src="js/ui/11_settings_panel.js"></script>
+  <script defer src="js/ui/11a_settings_features.js"></script>
+  <script defer src="js/pdf/04_pdf_export_audit.js"></script>
+  <script defer src="js/thumbnails/00_thumb_cache.js"></script>
+  <script defer src="js/thumbnails/01_thumb_render.js"></script>
+  <script defer src="js/thumbnails/02_thumb_events.js"></script>
+  <script defer src="js/annotations/00_annotations_state.js"></script>
+  <script defer src="js/annotations/01_annotations_render_text.js"></script>
+  <script defer src="js/annotations/02_annotations_render_shapes.js"></script>
+  <script defer src="js/annotations/10_annotations_live_preview.js"></script>
+  <script defer src="js/annotations/11_annotations_rotation.js"></script>
+  <script defer src="js/annotations/12_annotations_alignment.js"></script>
+  <script defer src="js/annotations/13_annotations_freehand.js"></script>
+  <script defer src="js/annotations/14_annotations_hit_test.js"></script>
+  <script defer src="js/annotations/17_annotations_line_markers.js"></script>
+  <script defer src="js/annotations/18_inspector_graphic_pickers.js"></script>
+  <script defer src="js/annotations/19_annotations_comments.js"></script>
+  <script defer src="js/annotations/15_annotations_smart_guides.js"></script>
+  <script defer src="js/ui/05_inspector_visibility.js"></script>
+  <script defer src="js/ui/06_floating_toolbar.js"></script>
+  <script defer src="js/ui/07_inspector_sections.js"></script>
+  <script defer src="js/annotations/03_annotations_handles.js"></script>
+  <script defer src="js/annotations/04_annotations_tools.js"></script>
+  <script defer src="js/annotations/05_annotations_text_edit.js"></script>
+  <script defer src="js/annotations/06_annotations_move_resize.js"></script>
+  <script defer src="js/annotations/07_annotations_canvas_preview.js"></script>
+  <script defer src="js/annotations/08_annotations_clipboard.js"></script>
+  <script defer src="js/annotations/16_annotations_library.js"></script>
+  <script defer src="js/annotations/09_annotations_layers_lock.js"></script>
+  <script defer src="js/ui/03_context_menu.js"></script>
+  <script defer src="js/ui/04_page_context_menu.js"></script>
+  <script defer src="js/ui/12_global_context_menu.js"></script>
+  <script defer src="js/ui/13_toolbar_customizer.js"></script>
+  <script defer src="js/crop/00_crop_render.js"></script>
+  <script defer src="js/crop/01_crop_actions.js"></script>
+  <script defer src="js/crop/02_crop_drag.js"></script>
+  <script defer src="js/pages/00_pages_navigation.js"></script>
+  <script defer src="js/pages/01_pages_actions.js"></script>
+  <script defer src="js/pages/02_pages_selection.js"></script>
+  <script defer src="js/pages/03_pages_rotation.js"></script>
+  <script defer src="js/pages/04_pages_insert.js"></script>
+  <script defer src="js/pages/05_pages_export_selection.js"></script>
+  <script defer src="js/pages/06_pages_image_import.js"></script>
+  <script defer src="js/events/00_toolbar_events.js"></script>
+  <script defer src="js/events/01_stage_events.js"></script>
+  <script defer src="js/events/02_keyboard_events.js"></script>
+  <script defer src="js/events/03_file_events.js"></script>
+  <script defer src="js/events/04_window_events.js"></script>
+  <script defer src="js/project/00_local_backup.js"></script>
+  <script defer src="js/project/01_project_file.js"></script>
+  <script defer src="js/documents/00_document_manager.js"></script>
+  <script defer src="js/documents/01_document_combine.js"></script>
+  <script defer src="js/outline/00_pdf_outline.js"></script>
+  <script defer src="js/outline/01_custom_bookmarks.js"></script>
+  <script defer src="js/outline/02_export_bookmarks.js"></script>
+  <script defer src="js/core/98_diagnostics.js"></script>
+  <script defer src="js/annotations/20_annotations_text_callout.js"></script>
+  <script defer src="js/ui/14_workspace_panels.js"></script>
+  <script defer src="js/ui/15_color_palette.js"></script>
+  <script defer src="js/ui/16_mobile_workspace.js"></script>
+  <script defer src="js/ui/17_accessible_actions.js"></script>
+  <script defer src="js/events/05_touch_events.js"></script>
+  <script defer src="js/core/99_init.js"></script>
+  <script defer src="js/pwa.js"></script>
+
+</head>
+
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-primary">
+        <div class="brand">
+          <div class="brand-icon">PDF</div>
+          <div class="brand-title">PDF Studio</div>
+        </div>
+
+        <nav class="document-tabs-bar" id="documentTabsBar" aria-label="Documenti aperti">
+          <div class="document-tabs-list" id="documentTabsList" role="tablist" aria-label="Documenti aperti"></div>
+          <button class="document-tabs-open" id="documentTabsOpenBtn" type="button" title="Apri un altro documento" aria-label="Apri un altro documento">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <div class="document-combine-controls">
+            <button class="document-combine-button" id="documentCombineBtn" type="button" disabled title="Apri almeno due file per combinarli" aria-pressed="false">Combina PDF</button>
+            <button class="document-combine-cancel" id="documentCombineCancelBtn" type="button" hidden aria-label="Annulla selezione dei documenti" title="Annulla selezione">×</button>
+          </div>
+          <span class="document-combine-status" id="documentCombineStatus" role="status" aria-live="polite"></span>
+          <div class="document-recovery hidden" id="documentRecoveryNotice" role="status" aria-live="polite">
+            <button class="document-recovery-restore" id="documentRecoveryRestoreBtn" type="button"></button>
+            <button class="document-recovery-discard" id="documentRecoveryDiscardBtn" type="button" title="Elimina sessione recuperabile" aria-label="Elimina sessione recuperabile">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <div class="topbar-tools">
+        <button class="btn pwa-install-btn hidden" id="pwaInstallBtn" type="button" title="Installa PDF Studio sul computer" aria-label="Installa PDF Studio">
+          Installa app
+        </button>
+
+        <button class="btn settings-btn" id="settingsBtn" type="button" title="Impostazioni" aria-label="Impostazioni" data-tooltip="Impostazioni">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z"/>
+            <path d="M19.4 13.5a7.9 7.9 0 0 0 0-3l2-1.5-2-3.5-2.4 1a8.4 8.4 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.6A8.4 8.4 0 0 0 7 6.5l-2.4-1-2 3.5 2 1.5a7.9 7.9 0 0 0 0 3l-2 1.5 2 3.5 2.4-1a8.4 8.4 0 0 0 2.6 1.5l.4 2.6h4l.4-2.6a8.4 8.4 0 0 0 2.6-1.5l2.4 1 2-3.5-2-1.5Z"/>
+          </svg>
+        </button>
+
+      <div class="settings-backdrop hidden" id="settingsBackdrop" aria-hidden="true"></div>
+      <div class="settings-panel hidden" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+        <div class="settings-head">
+          <div>
+            <div class="settings-title" id="settingsTitle">Impostazioni</div>
+            <div class="settings-subtitle">Personalizza PDF Studio. Le modifiche vengono salvate automaticamente.</div>
+          </div>
+          <button class="icon-action-btn settings-close-btn" id="settingsCloseBtn" type="button" title="Chiudi impostazioni" aria-label="Chiudi impostazioni">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+          </button>
+        </div>
+
+        <div class="settings-layout">
+          <nav class="settings-nav" aria-label="Categorie impostazioni">
+            <span class="settings-nav-label">Categorie</span>
+            <button class="settings-nav-item active" type="button" data-settings-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M9 18h6"/></svg><span>Generali</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="editing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.7-1.1L19 8.6a2.1 2.1 0 0 0-3-3L5.7 15.9 4 20Z"/><path d="m14.7 6.9 2.4 2.4"/></svg><span>Modifica</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3-3 3 3-3 3"/><path d="m16.8 8.2-8.6 8.6"/><path d="m7.4 15.6-3.9 3.9 1 1 3.9-3.9"/><circle cx="8" cy="8" r="3"/></svg><span>Strumenti</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4M3 5v4M19 3h-4M21 5v4M5 21h4M3 19v-4M19 21h-4M21 19v-4"/><path d="m9 8 8 4-4 2-2 4-2-10Z"/></svg><span>Selezione</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.3-5 9.2-5 9.2 5 9.2 5-3.3 5-9.2 5-9.2-5-9.2-5Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Visualizzazione</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="performance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19a9 9 0 1 1 14 0"/><path d="m12 13 4-4M8 19h8"/></svg><span>Prestazioni</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 12 3l8 3.5v5.2c0 4.1-3.1 7.4-8 9.3-4.9-1.9-8-5.2-8-9.3V6.5Z"/><path d="m9 12 2 2 4-4"/></svg><span>Salvataggio e sicurezza</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2M12 9h2M17 9h.1M7 13h.1M10 13h7M7 16h10"/></svg><span>Scorciatoie</span></button>
+            <button class="settings-nav-item" type="button" data-settings-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Informazioni app</span></button>
+            <div class="settings-nav-spacer"></div>
+            <div class="settings-nav-storage" aria-live="polite">
+              <strong>Spazio locale</strong>
+              <span class="settings-storage-track"><i id="settingsStorageBar"></i></span>
+              <small id="settingsNavStorage">Calcolo…</small>
+            </div>
+          </nav>
+
+          <div class="settings-body">
+          <section class="settings-section settings-tab-panel" data-settings-panel="general">
+            <div class="settings-section-head"><div><h3>Generali</h3><p>Aspetto dell’app e comportamento all’avvio.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Aspetto dell’app</h4><p>Le modifiche vengono applicate immediatamente.</p></div>
+              <div class="settings-rows">
+                <div class="settings-row"><span><strong>Tema</strong><small>Segui il sistema oppure scegli un aspetto fisso.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Tema"><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="system" /><span>Sistema</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="light" /><span>Chiaro</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="dark" /><span>Scuro</span></label></div></div>
+                <div class="settings-row"><span><strong>Dimensione interfaccia</strong><small>Regola testi, pannelli e densità generale.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione interfaccia"><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="comfortable" /><span>Normale</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="large" /><span>Grande</span></label></div></div>
+                <div class="settings-row"><span><strong>Toolbar e icone</strong><small>Modifica soltanto l’area degli strumenti.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione toolbar e icone"><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="normal" /><span>Normale</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="large" /><span>Grande</span></label></div></div>
+                <label class="settings-row settings-toggle-row"><span><strong>Riduci animazioni</strong><small>Limita transizioni e movimenti non essenziali.</small></span><input class="settings-switch" type="checkbox" data-setting-key="reduceEffects" /></label>
+                <label class="settings-row settings-toggle-row"><span><strong>Contrasto aumentato</strong><small>Rende più marcati testi, bordi e stati attivi.</small></span><input class="settings-switch" type="checkbox" data-setting-key="increasedContrast" /></label>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Comportamento all’avvio</h4></div>
+              <div class="settings-rows">
+                <label class="settings-row"><span><strong>Zoom iniziale</strong><small>Valore applicato quando viene aperto un documento.</small></span><select data-setting-key="initialZoom"><option value="fit">Adatta alla finestra</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></label>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="editing">
+            <div class="settings-section-head"><div><h3>Modifica</h3><p>Precisione dei gesti e comportamento degli strumenti.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Interazione e precisione</h4></div>
+              <div class="settings-rows">
+                <label class="settings-row"><span><strong>Velocità zoom rotella</strong><small>Incremento dello zoom con Ctrl + rotella.</small></span><div class="settings-range-row"><input type="range" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><input type="number" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><em>%</em></div></label>
+                <label class="settings-row"><span><strong>Sensibilità trascinamento</strong><small>Distanza necessaria prima di iniziare uno spostamento.</small></span><div class="settings-range-row"><input type="range" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><input type="number" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><em>px</em></div></label>
+                <label class="settings-row"><span><strong>Scatto rotazione</strong><small>Incremento usato dalle maniglie di rotazione.</small></span><select data-setting-key="rotationSnapStep"><option value="5">5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
+                <label class="settings-row settings-toggle-row"><span><strong>Guide intelligenti</strong><small>Abilita l’allineamento con Alt e il blocco con doppio Shift.</small></span><input class="settings-switch" type="checkbox" data-setting-key="smartGuidesEnabled" /></label>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="tools">
+            <div class="settings-section-head"><div><h3>Strumenti</h3><p>Comportamento, valori predefiniti e pulsanti disponibili nell’editor.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Comportamento degli strumenti</h4></div>
+              <div class="settings-rows">
+                <label class="settings-row"><span><strong>Strumento iniziale</strong><small>Strumento attivo dopo l’apertura dell’app.</small></span><select data-setting-key="startupTool"><option value="select">Seleziona</option><option value="pdf-object">Oggetti PDF</option><option value="text">Testo</option><option value="highlight">Evidenzia</option><option value="comment">Commento</option></select></label>
+                <label class="settings-row settings-toggle-row"><span><strong>Mantieni attivo lo strumento</strong><small>Continua a inserire elementi dello stesso tipo dopo il primo.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepToolActive" /></label>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Strumento Testo</h4><p>Il font base viene usato all’apertura di ogni nuovo PDF, immagine o documento vuoto.</p></div>
+              <div class="settings-rows">
+                <label class="settings-row"><span><strong>Font base</strong><small>Non modifica i documenti già aperti.</small></span><select id="baseTextFontSetting" data-setting-key="baseTextFont"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times Roman</option><option value="Courier">Courier</option></select></label>
+                <div class="settings-row settings-readonly-row"><span><strong>Font per i prossimi testi</strong><small>Nel documento corrente cambia automaticamente quando modifichi il font dalle Proprietà.</small></span><output id="currentDocumentTextFont">Helvetica</output></div>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head settings-card-head-actions"><div><h4>Pulsanti dell’editor</h4><p>Mostra o nascondi gli strumenti e consulta rapidamente il loro utilizzo.</p></div><div class="settings-card-head-buttons"><button class="btn small" id="toolbarCustomizeFromSettingsBtn" type="button">Modifica ordine</button><button class="btn small" id="toolbarResetFromSettingsBtn" type="button">Ripristina</button></div></div>
+              <div class="settings-tool-guide" id="toolbarToolsSettingsList" aria-label="Pulsanti strumenti disponibili"></div>
+            </div>
+            <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><strong>Modifica ordine</strong> chiude le Impostazioni e attiva il trascinamento della toolbar. Il pulsante Seleziona resta sempre disponibile.</span></div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="selection">
+            <div class="settings-section-head"><div><h3>Selezione</h3><p>Colori, contorni e maniglie degli elementi selezionati.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Contorno e maniglie</h4></div>
+              <div class="settings-rows">
+                <label class="settings-row"><span><strong>Colore selezione</strong></span><input type="color" data-setting-key="selectionColor" /></label>
+                <label class="settings-row"><span><strong>Spessore contorno</strong></span><select data-setting-key="selectionOutlineWidth"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label>
+                <label class="settings-row"><span><strong>Colore maniglie</strong></span><input type="color" data-setting-key="handleColor" /></label>
+                <label class="settings-row"><span><strong>Dimensione maniglie</strong></span><div class="settings-range-row"><input type="range" data-setting-key="handleSize" min="6" max="22" step="1" /><input type="number" data-setting-key="handleSize" min="6" max="22" step="1" /><em>px</em></div></label>
+              </div>
+            </div>
+            <div class="settings-card"><div class="settings-card-head"><h4>Anteprima</h4></div><div class="settings-selection-preview" aria-hidden="true"><span><i></i><i></i><i></i><i></i></span></div></div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="view">
+            <div class="settings-section-head"><div><h3>Visualizzazione</h3><p>Anteprime, pagina attiva e organizzazione dell’area di lavoro.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Anteprime pagine</h4></div>
+              <div class="settings-rows">
+                <div class="settings-row"><span><strong>Dimensione anteprime</strong></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione anteprime"><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="small" /><span>Piccole</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="normal" /><span>Normali</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="large" /><span>Grandi</span></label></div></div>
+                <label class="settings-row settings-toggle-row"><span><strong>Mantieni visibile la pagina attiva</strong><small>Scorre automaticamente le anteprime quando cambi pagina.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepActiveThumbVisible" /></label>
+                <label class="settings-row settings-toggle-row"><span><strong>Evidenzia pagina attiva</strong><small>Mostra bordo e alone nella miniatura corrente.</small></span><input class="settings-switch" type="checkbox" data-setting-key="highlightActivePage" /></label>
+                <label class="settings-row"><span><strong>Colore pagina attiva</strong></span><input type="color" data-setting-key="activePageColor" /></label>
+              </div>
+            </div>
+            <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>La qualità della pagina e delle anteprime viene gestita nella sezione <strong>Prestazioni</strong>, evitando regolazioni duplicate.</span></div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="performance">
+            <div class="settings-section-head"><div><h3>Prestazioni</h3><p>Un profilo semplice coordina rendering, anteprime e memoria.</p></div><span class="settings-custom-badge hidden" id="performanceCustomBadge">Personalizzato</span></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Profilo prestazioni</h4><p>Puoi rifinire i singoli valori nelle opzioni avanzate.</p></div>
+              <div class="settings-profile-grid" role="radiogroup" aria-label="Profilo prestazioni">
+                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="auto" /><span class="settings-profile-radio"></span><strong>Automatico <em>Consigliato</em></strong><small>Adatta la qualità al documento e al dispositivo.</small></label>
+                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="light" /><span class="settings-profile-radio"></span><strong>Risparmio memoria</strong><small>Riduce cache e risoluzione per PDF molto grandi.</small></label>
+                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="balanced" /><span class="settings-profile-radio"></span><strong>Bilanciato</strong><small>Qualità stabile con un consumo moderato.</small></label>
+                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="quality" /><span class="settings-profile-radio"></span><strong>Massima qualità</strong><small>Rendering più nitido con maggiore uso di risorse.</small></label>
+              </div>
+            </div>
+            <details class="settings-advanced" id="performanceAdvanced">
+              <summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+              <div class="settings-advanced-body settings-rows">
+                <label class="settings-row"><span><strong>Qualità pagina principale</strong></span><select data-setting-key="mainRenderQuality"><option value="normal">Normale</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
+                <label class="settings-row"><span><strong>Qualità anteprime</strong></span><select data-setting-key="thumbnailQuality"><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
+                <label class="settings-row"><span><strong>Uso della cache</strong><small>Influenza la quantità di anteprime mantenute pronte.</small></span><select data-setting-key="cachePolicy"><option value="auto">Gestito dal profilo</option><option value="low">Ridotto</option><option value="balanced">Bilanciato</option><option value="high">Esteso</option></select></label>
+                <div class="settings-row"><span><strong>Cache di rendering</strong><small id="renderCacheStatus">Pronta</small></span><button class="btn small" id="clearRenderCacheBtn" type="button">Svuota cache</button></div>
+              </div>
+            </details>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="save">
+            <div class="settings-section-head"><div><h3>Salvataggio e sicurezza</h3><p>Backup locali creati soltanto dopo modifiche effettive.</p></div></div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Conferme di eliminazione</h4><p>Proteggi le operazioni che possono rimuovere contenuti.</p></div>
+              <div class="settings-rows">
+                <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione oggetti</strong><small>Evita rimozioni involontarie dall’area di lavoro.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeleteObjects" /></label>
+                <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione pagine</strong><small>Mostra un avviso prima di eliminare una o più pagine.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeletePages" /></label>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head"><h4>Backup automatico</h4><p>Non viene salvata alcuna copia dei documenti aperti e mai modificati.</p></div>
+              <div class="settings-rows">
+                <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non esportate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
+                <label class="settings-row"><span><strong>Frequenza</strong><small>Attesa dall’ultima modifica prima del salvataggio.</small></span><select data-setting-key="backupDelay"><option value="15000">Dopo 15 secondi</option><option value="30000">Dopo 30 secondi</option><option value="60000">Dopo 1 minuto</option><option value="120000">Dopo 2 minuti</option></select></label>
+                <label class="settings-row"><span><strong>Sessioni conservate</strong><small>Limite complessivo dei documenti recuperabili.</small></span><select data-setting-key="backupMaxSessions"><option value="3">3 sessioni</option><option value="5">5 sessioni</option><option value="10">10 sessioni</option><option value="20">20 sessioni</option></select></label>
+              </div>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-head settings-card-head-actions"><div><h4>Documenti recuperabili</h4><p id="settingsBackupUsage">Calcolo spazio occupato…</p></div><button class="btn small" id="refreshBackupsBtn" type="button">Aggiorna</button></div>
+              <div class="settings-backup-list" id="settingsBackupList" aria-live="polite"><div class="settings-empty">Caricamento backup…</div></div>
+              <div class="settings-danger-row"><button class="btn small danger" id="clearAllBackupsBtn" type="button">Elimina tutti i backup</button></div>
+            </div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="shortcuts">
+            <div class="settings-section-head"><div><h3>Scorciatoie</h3><p>Cerca un comando e assegna una combinazione personalizzata.</p></div></div>
+            <label class="settings-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">Cerca scorciatoia</span><input id="shortcutSearchInput" type="search" placeholder="Cerca un comando…" autocomplete="off" /></label>
+            <div class="settings-card"><div class="settings-card-head"><h4>Comandi</h4><p>Seleziona la combinazione e premi i nuovi tasti. I conflitti vengono segnalati.</p></div><div class="settings-shortcut-list" id="shortcutList"></div></div>
+            <div class="settings-action-row"><button class="btn small" id="resetShortcutsBtn" type="button">Ripristina scorciatoie</button><span id="shortcutStatus" class="settings-inline-status" role="status"></span></div>
+          </section>
+
+          <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
+            <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
+            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.23.3</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
+            <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" aria-live="polite">Controlla se è disponibile una nuova versione dell’app.</p></div><div class="settings-card-actions"><button class="btn small primary" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button></div></div>
+            <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
+            <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
+          </section>
+
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <div class="settings-autosave"><i></i><span id="settingsSaveNote">Impostazioni salvate automaticamente su questo dispositivo.</span></div>
+          <div class="settings-footer-actions"><button class="btn small" id="settingsResetCategoryBtn" type="button">Ripristina categoria</button><button class="btn small danger" id="settingsResetBtn" type="button">Ripristina tutto</button></div>
+        </div>
+      </div>
+
+      <div class="toolbar" id="mainToolbar" data-toolbar-root>
+        <div class="tool-group tool-group-file" aria-label="File" data-toolbar-section="file">
+          <span class="tool-group-label">File</span>
+          <button class="btn tool-btn file-action-btn file-action-primary" id="openPdfBtn" type="button" aria-label="Apri un documento" title="Apri un documento" data-tooltip="Apri"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/file-open.svg" alt="" /></span></button>
+          <button class="btn tool-btn file-action-btn file-action-primary" id="exportBtn" type="button" aria-label="Esporta documento" title="Esporta documento" data-tooltip="Esporta"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/export.svg" alt="" /></span></button>
+          <button class="btn tool-btn file-action-btn" id="printBtn" type="button" aria-label="Stampa documento" title="Stampa documento" data-tooltip="Stampa"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/print.svg" alt="" /></span></button>
+          <input class="hidden" type="file" id="openPdfInput" accept=".pdf,.pdfstudio,application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple />
+          <input class="hidden" type="file" id="appendPdfInput" accept="application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif,.pdf,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple />
+          <input class="hidden" type="file" id="imageInput" accept="image/png,image/jpeg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" />
+        </div>
+
+        <div class="tool-group tool-group-tools" aria-label="Strumenti" data-toolbar-section="tools">
+          <span class="tool-group-label">Strumenti</span>
+          <button class="btn tool-btn" data-tool="select" aria-label="Seleziona" title="Seleziona" data-tooltip="Seleziona"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/select.svg" alt="" /></span><span class="tool-btn-label">Seleziona</span></button>
+          <button class="btn tool-btn" data-tool="pdf-object" aria-label="Oggetti PDF" title="Modifica oggetti originali del PDF" data-tooltip="Oggetti PDF"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/pdf-object.svg" alt="" /></span><span class="tool-btn-label">Oggetti PDF</span></button>
+          <button class="btn tool-btn" data-tool="crop" aria-label="Ritaglia" title="Ritaglia" data-tooltip="Ritaglia"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/crop.svg" alt="" /></span><span class="tool-btn-label">Ritaglia</span></button>
+          <button class="btn tool-btn" data-tool="text" aria-label="Testo" title="Testo" data-tooltip="Testo"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/text.svg" alt="" /></span><span class="tool-btn-label">Testo</span></button>
+          <button class="btn tool-btn" data-tool="image" aria-label="Immagine" title="Immagine" data-tooltip="Immagine"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/image.svg" alt="" /></span><span class="tool-btn-label">Immagine</span></button>
+          <button class="btn tool-btn" data-tool="highlight" aria-label="Evidenzia" title="Evidenzia" data-tooltip="Evidenzia"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/highlight.svg" alt="" /></span><span class="tool-btn-label">Evidenzia</span></button>
+          <button class="btn tool-btn" data-tool="comment" aria-label="Commento" title="Aggiungi commento PDF" data-tooltip="Commento"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/comment.svg" alt="" /></span><span class="tool-btn-label">Commento</span></button>
+          <button class="btn tool-btn" data-tool="rect" aria-label="Rettangolo" title="Rettangolo" data-tooltip="Rettangolo"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/rect.svg" alt="" /></span><span class="tool-btn-label">Rettangolo</span></button>
+          <button class="btn tool-btn" data-tool="ellipse" aria-label="Cerchio" title="Cerchio" data-tooltip="Cerchio"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/ellipse.svg" alt="" /></span><span class="tool-btn-label">Cerchio</span></button>
+          <button class="btn tool-btn" data-tool="line" aria-label="Linea" title="Linea" data-tooltip="Linea"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/line.svg" alt="" /></span><span class="tool-btn-label">Linea</span></button>
+          <button class="btn tool-btn" data-tool="arrow" aria-label="Freccia" title="Freccia" data-tooltip="Freccia"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/arrow.svg" alt="" /></span><span class="tool-btn-label">Freccia</span></button>
+          <button class="btn tool-btn" data-tool="freehand" aria-label="Disegno" title="Disegno" data-tooltip="Disegno"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/freehand.svg" alt="" /></span><span class="tool-btn-label">Disegno</span></button>
+          <button class="btn tool-btn library-toolbar-btn" id="libraryBtn" aria-label="Libreria" title="Libreria" data-tooltip="Libreria"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/library.svg" alt="" /></span><span class="tool-btn-label">Libreria</span></button>
+        </div>
+
+        <div class="tool-group tool-group-actions" aria-label="Azioni" data-toolbar-section="actions">
+          <span class="tool-group-label">Azioni</span>
+          <button class="btn history-btn" id="undoBtn" title="Annulla" aria-label="Annulla" data-tooltip="Annulla">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 5 5v1"/></svg>
+          </button>
+          <button class="btn history-btn" id="redoBtn" title="Ripeti" aria-label="Ripeti" data-tooltip="Ripeti">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 0 0-5 5v1"/></svg>
+          </button>
+        </div>
+
+      </div>
+      </div>
+    </header>
+
+    <main class="main" id="mainWorkspace">
+      <aside class="sidebar" id="sidebarPanel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Pagine</div>
+            <div class="hint">Trascina per riordinare</div>
+          </div>
+        </div>
+
+        <div class="sidebar-tabs" role="tablist" aria-label="Navigazione laterale">
+          <button type="button" class="sidebar-tab active" id="sidebarThumbTab" data-sidebar-mode="thumbs">Anteprime</button>
+          <button type="button" class="sidebar-tab" id="sidebarOutlineTab" data-sidebar-mode="outline">Indice</button>
+        </div>
+
+        <div class="sidebar-view" id="sidebarThumbView">
+          <div class="sidebar-page-nav">
+            <div class="sidebar-page-nav-title">
+              <span>Navigazione</span>
+              <span class="page-selection-status hidden" id="pageSelectionStatus" aria-live="polite"></span>
+            </div>
+            <div class="sidebar-page-nav-row">
+              <button class="btn small" id="prevPageBtn" title="Pagina precedente">←</button>
+              <div class="page-jump">
+                <span>Pagina</span>
+                <input type="number" id="pageNumberInput" min="1" value="1" />
+                <span id="pageTotalLabel">/ 0</span>
+              </div>
+              <button class="btn small" id="nextPageBtn" title="Pagina successiva">→</button>
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone">
+            Trascina qui uno o più PDF<br />
+            oppure usa “Apri PDF”
+          </div>
+
+          <div class="thumbs" id="thumbs"></div>
+
+          <button class="thumb-add-btn" id="thumbAddBtn" title="Aggiungi pagina o PDF"><span>+</span> Aggiungi</button>
+        </div>
+
+        <div class="sidebar-view hidden" id="sidebarOutlineView">
+          <div class="outline-head">
+            <div class="sidebar-page-nav-title">Indice PDF</div>
+          </div>
+          <div class="outline-status" id="outlineStatus">Apri un PDF per visualizzare l’indice.</div>
+          <div class="outline-tree" id="outlineTree"></div>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <div class="viewbar">
+          <div class="viewbar-left">
+            <div class="status" id="status">Nessun PDF caricato</div>
+          </div>
+
+          <div class="pdf-search-bar hidden" id="pdfSearchBar" role="search" aria-label="Cerca nel PDF">
+            <img class="pdf-search-icon" src="icons/tools/search.svg" alt="" aria-hidden="true" />
+            <input id="pdfSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Cerca nel PDF…" aria-label="Testo da cercare" />
+            <span class="pdf-search-counter" id="pdfSearchCounter" aria-live="polite">0/0</span>
+            <button class="pdf-search-nav" id="pdfSearchPrevBtn" type="button" title="Risultato precedente" aria-label="Risultato precedente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg>
+            </button>
+            <button class="pdf-search-nav" id="pdfSearchNextBtn" type="button" title="Risultato successivo" aria-label="Risultato successivo">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+            </button>
+            <button class="pdf-search-nav pdf-search-close" id="pdfSearchCloseBtn" type="button" title="Chiudi ricerca" aria-label="Chiudi ricerca">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+            </button>
+          </div>
+
+          <div class="viewbar-right">
+            <button class="btn small viewbar-search-btn" id="searchPdfBtn" type="button" title="Cerca nel PDF (Ctrl+F)" aria-label="Cerca nel PDF">
+              <img src="icons/tools/search.svg" alt="" aria-hidden="true" />
+            </button>
+            <button class="btn small" id="zoomOutBtn">−</button>
+            <input type="number" id="zoomInput" min="20" max="1000" step="5" value="100" />
+            <span class="zoom-percent">%</span>
+            <button class="btn small" id="zoomInBtn">+</button>
+            <button class="btn small primary" id="fitBtn">Adatta</button>
+          </div>
+        </div>
+
+        <div class="stage-wrap" id="stageWrap">
+          <div class="empty" id="emptyState">
+            <div>
+              <h2>Apri uno o più PDF</h2>
+              <p>
+                Potrai ritagliare pagine, riordinarle, eliminarle,
+                aggiungere testi e forme, poi esportare un nuovo PDF.
+              </p>
+            </div>
+          </div>
+
+          <div class="stage hidden" id="stage">
+            <canvas id="pdfCanvas"></canvas>
+            <div id="pdfTextLayer" class="pdf-text-layer" aria-hidden="true"></div>
+            <div id="pdfNativeAnnotationsLayer" class="pdf-native-annotations-layer" aria-label="Collegamenti e annotazioni PDF"></div>
+            <div id="overlay"></div>
+
+            <div id="cropBox" class="crop-box">
+              <div class="crop-handle nw"></div>
+              <div class="crop-handle ne"></div>
+              <div class="crop-handle sw"></div>
+              <div class="crop-handle se"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="inspector">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Proprietà</div>
+            <div class="hint">Modifica oggetti e proprietà</div>
+          </div>
+        </div>
+
+        <div class="library-panel hidden" id="libraryPanel" aria-label="Libreria simboli e testi">
+          <div class="library-head">
+            <div>
+              <div class="panel-title">Libreria</div>
+              <div class="hint">Simboli e testi preimpostati</div>
+            </div>
+            <button class="icon-action-btn library-close-btn" type="button" id="libraryCloseBtn" title="Chiudi libreria" aria-label="Chiudi libreria">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+            </button>
+          </div>
+
+          <div class="library-tabs" role="tablist" aria-label="Sezioni libreria">
+            <button class="library-tab active" type="button" data-library-tab="symbols">Simboli</button>
+            <button class="library-tab" type="button" data-library-tab="texts">Testi</button>
+          </div>
+
+          <div class="library-actions">
+            <button class="btn small" type="button" id="saveSymbolBtn">Salva simbolo</button>
+            <button class="btn small" type="button" id="saveTextPresetBtn">Salva testo</button>
+          </div>
+
+          <div class="library-list" id="libraryList"></div>
+
+          <div class="library-actions library-file-actions">
+            <button class="btn small" type="button" id="exportLibraryBtn">Esporta libreria</button>
+            <button class="btn small" type="button" id="importLibraryBtn">Importa libreria</button>
+            <input class="hidden" type="file" id="importLibraryInput" accept=".pdfstudio_lib" />
+          </div>
+
+          <div class="hint section-note">
+            La libreria viene mantenuta nel browser. Usa Esporta/Importa per trasferirla o farne una copia.
+          </div>
+        </div>
+
+        <div class="section selected-object-section" data-inspector-section="selected">
+          <h3>Nessun oggetto selezionato</h3>
+          <div class="hint selected-object-hint" id="selectedObjectHint">Seleziona un elemento nella pagina per modificarne le proprietà.</div>
+        </div>
+
+        <div class="section" data-inspector-section="tool">
+          <h3>Seleziona / Sposta</h3>
+          <div class="hint section-note" id="toolHint">
+            Seleziona, sposta o modifica gli elementi nella pagina.
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="pdf-object">
+          <h3>Oggetto PDF originale</h3>
+
+          <div class="native-pdf-inspector-summary">
+            <strong id="nativePdfSelectionCount">1 oggetto selezionato</strong>
+            <div class="hint" id="nativePdfSelectionHint">
+              Le maniglie modificano direttamente questo elemento nel content stream originale.
+            </div>
+          </div>
+
+          <div class="action-chip-grid native-pdf-action-grid" aria-label="Azioni oggetti PDF originali">
+            <button class="action-chip native-pdf-edit-action" type="button" id="nativePdfEditBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/></svg>
+              <span class="action-label">Modifica</span>
+            </button>
+            <button class="action-chip" type="button" id="nativePdfGroupBtn" title="Raggruppa gli oggetti PDF originali selezionati" aria-label="Raggruppa gli oggetti PDF originali selezionati">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M4 4h6v6H4zM14 14h6v6h-6z"/></svg>
+              <span class="action-label">Raggruppa</span>
+            </button>
+            <button class="action-chip danger" type="button" id="nativePdfDeleteBtn">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2M9 10v7M15 10v7M8 7l1 12h6l1-12"/></svg>
+              <span class="action-label">Elimina</span>
+            </button>
+          </div>
+
+          <div class="hint section-note">
+            Trascina angoli o lati per ridimensionare e la maniglia superiore per ruotare. Shift mantiene le proporzioni o aggancia la rotazione a 15°.
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="text">
+          <h3>Testo</h3>
+
+          <div class="form-grid">
+            <label>
+              Contenuto
+              <textarea id="textValue" class="compact-textarea" rows="1">Testo</textarea>
+            </label>
+
+            <label>
+              Font
+              <select id="fontFamily">
+                <option value="Helvetica">Helvetica</option>
+                <option value="TimesRoman">Times Roman</option>
+                <option value="Courier">Courier</option>
+              </select>
+            </label>
+            <div class="row">
+              <label>
+                Dimensione
+                <input type="number" id="fontSize" value="24" min="6" max="180" />
+              </label>
+
+              <label>
+                Colore
+                <input type="color" id="textColor" value="#1f1f1f" />
+              </label>
+            </div>
+
+            <div class="row">
+              <div class="control-group text-style-control">
+                <span class="control-label">Stile</span>
+                <select id="fontStyle" class="control-native-hidden" aria-hidden="true" tabindex="-1">
+                  <option value="regular">Normale</option>
+                  <option value="bold">Grassetto</option>
+                  <option value="italic">Corsivo</option>
+                  <option value="bolditalic">Grassetto corsivo</option>
+                  <option value="underline">Sottolineato</option>
+                  <option value="bold-underline">Grassetto sottolineato</option>
+                  <option value="italic-underline">Corsivo sottolineato</option>
+                  <option value="bolditalic-underline">Grassetto corsivo sottolineato</option>
+                </select>
+                <div class="text-toggle-row" role="group" aria-label="Stile testo">
+                  <button type="button" class="text-style-btn bold" id="textBoldBtn" data-text-style="bold" title="Grassetto" aria-label="Grassetto">B</button>
+                  <button type="button" class="text-style-btn italic" id="textItalicBtn" data-text-style="italic" title="Corsivo" aria-label="Corsivo">I</button>
+                  <button type="button" class="text-style-btn underline" id="textUnderlineBtn" data-text-style="underline" title="Sottolineato" aria-label="Sottolineato">S</button>
+                </div>
+              </div>
+
+              <div class="control-group text-align-control">
+                <span class="control-label">Allineamento</span>
+                <select id="textAlign" class="control-native-hidden" aria-hidden="true" tabindex="-1">
+                  <option value="left">Sinistra</option>
+                  <option value="center">Centro</option>
+                  <option value="right">Destra</option>
+                </select>
+                <div class="text-toggle-row" role="group" aria-label="Allineamento testo">
+                  <button type="button" class="text-align-btn" id="textAlignLeftBtn" data-text-align="left" title="Allinea a sinistra" aria-label="Allinea a sinistra">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h14M4 10h10M4 14h14M4 18h9"/></svg>
+                  </button>
+                  <button type="button" class="text-align-btn" id="textAlignCenterBtn" data-text-align="center" title="Centra" aria-label="Centra">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M7 10h10M5 14h14M8 18h8"/></svg>
+                  </button>
+                  <button type="button" class="text-align-btn" id="textAlignRightBtn" data-text-align="right" title="Allinea a destra" aria-label="Allinea a destra">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h14M10 10h10M6 14h14M11 18h9"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="text-box-options compact-options-card">
+              <div class="text-option-block">
+                <label class="switch-row">
+                  <input type="checkbox" id="textBgEnabled" />
+                  <span class="switch-ui" aria-hidden="true"></span>
+                  <span class="switch-text">
+                    <strong>Sfondo testo</strong>
+                    <small>Riempimento dietro al contenuto</small>
+                  </span>
+                </label>
+
+                <div class="row option-detail-row" data-text-box-option="bg">
+                  <label>
+                    Colore sfondo
+                    <input type="color" id="textBgColor" value="#ffffff" />
+                  </label>
+
+                  <label>
+                    Opacità sfondo
+                    <div class="opacity-control">
+                      <input type="range" id="textBgOpacityRange" value="100" min="0" max="100" step="1" />
+                      <div class="percent-input-row">
+                        <input type="number" id="textBgOpacity" value="100" min="0" max="100" step="1" />
+                        <span>%</span>
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="text-option-block">
+                <label class="switch-row">
+                  <input type="checkbox" id="textBorderEnabled" />
+                  <span class="switch-ui" aria-hidden="true"></span>
+                  <span class="switch-text">
+                    <strong>Contorno testo</strong>
+                    <small>Bordo esterno del campo testo</small>
+                  </span>
+                </label>
+
+                <div class="row option-detail-row" data-text-box-option="border">
+                  <label>
+                    Colore contorno
+                    <input type="color" id="textBorderColor" value="#d71920" />
+                  </label>
+
+                  <label>
+                    Spessore contorno
+                    <input type="number" id="textBorderWidth" value="1" min="0" max="30" step="0.5" />
+                  </label>
+                </div>
+              </div>
+              <div class="text-option-block" id="textCalloutBlock">
+                <label class="switch-row">
+                  <input type="checkbox" id="textCalloutEnabled" />
+                  <span class="switch-ui" aria-hidden="true"></span>
+                  <span class="switch-text"><strong>Aggiungi freccia</strong></span>
+                </label>
+                <div id="textCalloutOptions" class="form-grid hidden">
+                  <div class="row">
+                    <label>Punta
+                      <div class="line-marker-control">
+                        <select id="textCalloutMarker" class="inspector-native-select-hidden" tabindex="-1" aria-hidden="true"></select>
+                        <span id="textCalloutPreview" class="line-marker-preview"></span>
+                      </div>
+                    </label>
+                    <label>Dimensione punta (%)<input type="number" id="textCalloutSize" min="25" max="400" step="5" value="100" /></label>
+                  </div>
+                  <div class="row">
+                    <label>Colore<input type="color" id="textCalloutColor" value="#1f1f1f" /></label>
+                    <label>Spessore<input type="number" id="textCalloutWidth" value="2" min="1" max="30" step="0.5" /></label>
+                  </div>
+                  <p class="hint">La punta resta ferma quando sposti il testo. Trascinala per riposizionarla; Ctrl + trascina per sdoppiarla.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="shape">
+          <h3>Forme</h3>
+
+          <div class="form-grid">
+            <div class="row">
+              <label>
+                Bordo
+                <input type="color" id="shapeStroke" value="#d71920" />
+              </label>
+
+              <label data-shape-style-option="fill-color">
+                Riempimento
+                <input type="color" id="shapeFill" value="#ffffff" />
+              </label>
+            </div>
+
+            <div class="row">
+              <label>
+                Spessore
+                <input type="number" id="shapeWidth" value="3" min="1" max="30" />
+              </label>
+
+              <label>
+                Stile contorno
+                <select id="shapeStrokeStyle">
+                  <option value="solid">Normale</option>
+                  <option value="dashed">Tratteggiato</option>
+                  <option value="dotted">Puntinato</option>
+                  <option value="pen">Penna</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="row">
+              <label>
+                Tipo riempimento
+                <select id="shapeFillStyle">
+                  <option value="solid">Pieno</option>
+                  <option value="none">Nessuno</option>
+                  <option value="horiz">Righe orizzontali</option>
+                  <option value="vert">Righe verticali</option>
+                  <option value="diag1">Diagonali /</option>
+                  <option value="diag2">Diagonali \\</option>
+                  <option value="cross">Retino incrociato</option>
+                  <option value="dots">Punti</option>
+                </select>
+              </label>
+
+              <label data-shape-style-option="hatch-style">
+                Stile retino
+                <select id="shapeHatchStyle">
+                  <option value="precise">Preciso</option>
+                  <option value="pen">Penna</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="row">
+              <label data-shape-style-option="fill-opacity">
+                Opacità riempimento
+                <div class="opacity-control">
+                  <input type="range" id="shapeOpacityRange" value="0" min="0" max="100" step="1" />
+                  <div class="percent-input-row">
+                    <input type="number" id="shapeOpacity" value="0" min="0" max="100" step="1" />
+                    <span>%</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="line">
+          <h3>Linea / Freccia</h3>
+
+          <div class="form-grid">
+            <div class="row">
+              <label>
+                Colore linea
+                <input type="color" id="lineStroke" value="#d71920" />
+              </label>
+
+              <label>
+                Spessore linea
+                <input type="number" id="lineWidth" value="3" min="1" max="30" />
+              </label>
+            </div>
+            <div class="row">
+              <label>
+                Dimensione punta (%)
+                <input type="number" id="lineMarkerSize" min="25" max="400" step="5" value="100" />
+              </label>
+              <label>
+                Stile linea
+                <select id="lineStrokeStyle">
+                  <option value="solid">Normale</option>
+                  <option value="dashed">Tratteggiato</option>
+                  <option value="dotted">Puntinato</option>
+                  <option value="pen">Penna</option>
+                </select>
+              </label>
+            </div>
+            <div class="row line-marker-row">
+              <label>
+                Estremità iniziale
+                <div class="line-marker-control">
+                  <select id="lineStartMarker">
+                    <option value="none">Nessuna</option>
+                    <option value="arrow-filled">Freccia piena</option>
+                    <option value="arrow-open">Freccia aperta</option>
+                    <option value="dot">Pallino</option>
+                    <option value="slash">Linea diagonale</option>
+                    <option value="bar">Linea perpendicolare</option>
+                  </select>
+                  <span class="line-marker-preview" id="lineStartMarkerPreview" aria-label="Anteprima estremità iniziale"></span>
+                </div>
+              </label>
+
+              <label>
+                Estremità finale
+                <div class="line-marker-control">
+                  <select id="lineEndMarker">
+                    <option value="none">Nessuna</option>
+                    <option value="arrow-filled">Freccia piena</option>
+                    <option value="arrow-open">Freccia aperta</option>
+                    <option value="dot">Pallino</option>
+                    <option value="slash">Linea diagonale</option>
+                    <option value="bar">Linea perpendicolare</option>
+                  </select>
+                  <span class="line-marker-preview" id="lineEndMarkerPreview" aria-label="Anteprima estremità finale"></span>
+                </div>
+              </label>
+            </div>
+            <div class="row">
+              <label>
+                Opacità linea
+                <div class="opacity-control">
+                  <input type="range" id="lineOpacityRange" value="100" min="0" max="100" step="1" />
+                  <div class="percent-input-row">
+                    <input type="number" id="lineOpacity" value="100" min="0" max="100" step="1" />
+                    <span>%</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="freehand">
+          <h3>Disegno</h3>
+
+          <div class="form-grid">
+            <div class="row">
+              <label>
+                Colore tratto
+                <input type="color" id="freehandStroke" value="#d71920" />
+              </label>
+
+              <label>
+                Spessore tratto
+                <input type="number" id="freehandWidth" value="3" min="1" max="40" step="0.5" />
+              </label>
+            </div>
+            <div class="row">
+              <label>
+                Opacità
+                <div class="opacity-control">
+                  <input type="range" id="freehandOpacityRange" value="100" min="0" max="100" step="1" />
+                  <div class="percent-input-row">
+                    <input type="number" id="freehandOpacity" value="100" min="0" max="100" step="1" />
+                    <span>%</span>
+                  </div>
+                </div>
+              </label>
+
+              <label>
+                Stile tratto
+                <select id="freehandStrokeStyle">
+                  <option value="solid">Normale</option>
+                  <option value="dashed">Tratteggiato</option>
+                  <option value="dotted">Puntinato</option>
+                  <option value="pen">Penna</option>
+                </select>
+              </label>
+            </div>
+            <label>
+              Ammorbidimento
+              <input type="range" id="freehandSmoothing" value="35" min="0" max="80" step="5" />
+            </label>
+            <div class="hint section-note">Tieni premuto e disegna sulla pagina. Al rilascio il tratto diventa un oggetto selezionabile.</div>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="image">
+          <h3>Immagine</h3>
+
+          <div class="form-grid">
+            <label>
+              Opacità
+              <div class="opacity-control">
+                <input type="range" id="imageOpacityRange" value="100" min="0" max="100" step="1" />
+                <div class="percent-input-row">
+                  <input type="number" id="imageOpacity" value="100" min="0" max="100" step="1" />
+                  <span>%</span>
+                </div>
+              </div>
+            </label>
+
+            <label class="check-row">
+              <input type="checkbox" id="imageKeepAspect" checked />
+              <span>Mantieni proporzioni</span>
+            </label>
+
+            <div class="hint section-note">
+              Le immagini sono salvate nel progetto .pdfstudio e inserite nel PDF esportato.
+            </div>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="highlight">
+          <h3>Evidenziazione</h3>
+
+          <div class="form-grid">
+            <div class="row">
+              <label>
+                Colore
+                <input type="color" id="highlightColor" value="#ffd400" />
+              </label>
+
+              <label>
+                Opacità
+                <div class="opacity-control">
+                  <input type="range" id="highlightOpacityRange" aria-label="Opacità evidenziazione in percentuale" value="34" min="5" max="80" step="1" />
+                  <div class="percent-input-row">
+                    <input type="number" id="highlightOpacity" aria-label="Opacità evidenziazione in percentuale" value="34" min="5" max="80" step="1" />
+                    <span>%</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <label>
+              Fusione
+              <select id="highlightBlendMode">
+                <option value="multiply" selected>Moltiplica</option>
+                <option value="normal">Normale</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="comment">
+          <h3>Commento PDF</h3>
+
+          <div class="form-grid">
+            <label>
+              Commento
+              <textarea id="commentText" rows="4" maxlength="4000" placeholder="Scrivi il commento…">Nuovo commento</textarea>
+            </label>
+
+            <div class="row">
+              <label>
+                Autore
+                <input type="text" id="commentAuthor" value="Autore" maxlength="120" />
+              </label>
+
+              <label>
+                Colore icona
+                <input type="color" id="commentColor" value="#ffd84d" />
+              </label>
+            </div>
+
+            <div class="hint section-note">
+              Il commento viene salvato come annotazione standard PDF ed è leggibile anche con altri programmi.
+            </div>
+          </div>
+        </div>
+
+
+        <div class="section" data-inspector-section="rotation">
+          <h3>Rotazione</h3>
+          <div class="form-grid">
+            <label>
+              Angolo
+              <div class="rotation-input-row">
+                <input type="number" id="rotationInput" value="0" min="-360" max="360" step="1" />
+                <span>°</span>
+              </div>
+            </label>
+            <div class="hint section-note">
+              Trascina la maniglia sopra l’oggetto per ruotarlo. Con Shift la rotazione scatta ogni 15°.
+            </div>
+          </div>
+        </div>
+
+
+        <div class="section" data-inspector-section="align">
+          <h3>Allinea / Distribuisci</h3>
+          <div class="align-tools" aria-label="Comandi allineamento e distribuzione">
+            <button class="icon-action-btn" type="button" data-align-command="left" title="Allinea a sinistra" aria-label="Allinea a sinistra">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16"/><path d="M9 7h10v4H9z"/><path d="M9 14h7v4H9z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="center-x" title="Centra orizzontalmente" aria-label="Centra orizzontalmente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16"/><path d="M6 7h12v4H6z"/><path d="M8 14h8v4H8z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="right" title="Allinea a destra" aria-label="Allinea a destra">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4v16"/><path d="M5 7h10v4H5z"/><path d="M8 14h7v4H8z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="top" title="Allinea in alto" aria-label="Allinea in alto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16"/><path d="M7 9h4v10H7z"/><path d="M14 9h4v7h-4z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="center-y" title="Centra verticalmente" aria-label="Centra verticalmente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/><path d="M7 6h4v12H7z"/><path d="M14 8h4v8h-4z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="bottom" title="Allinea in basso" aria-label="Allinea in basso">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16"/><path d="M7 5h4v10H7z"/><path d="M14 8h4v7h-4z"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="distribute-x" title="Distribuisci orizzontalmente" aria-label="Distribuisci orizzontalmente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14"/><path d="M20 5v14"/><path d="M7 9h4v6H7z"/><path d="M13 9h4v6h-4z"/><path d="M11 12h2"/></svg>
+            </button>
+            <button class="icon-action-btn" type="button" data-align-command="distribute-y" title="Distribuisci verticalmente" aria-label="Distribuisci verticalmente">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14"/><path d="M5 20h14"/><path d="M9 7h6v4H9z"/><path d="M9 13h6v4H9z"/><path d="M12 11v2"/></svg>
+            </button>
+          </div>
+          <div class="hint section-note">Comandi attivi con almeno due oggetti selezionati. Le icone sono SVG inline modificabili in index.html.</div>
+        </div>
+
+        <div class="section" data-inspector-section="actions">
+          <h3>Azioni elemento</h3>
+
+          <div class="action-chip-grid">
+            <button class="action-chip" type="button" id="groupAnnBtn" data-action-kind="group">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/><path d="M4 4h6v6H4zM14 14h6v6h-6z"/></svg>
+              <span class="action-label">Raggruppa</span>
+            </button>
+            <button class="action-chip" type="button" id="ungroupAnnBtn" data-action-kind="ungroup">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 14h6v6h-6z"/><path d="M11 8h2M8 11v2M16 11v2M11 16h2"/></svg>
+              <span class="action-label">Separa</span>
+            </button>
+            <button class="action-chip" type="button" id="saveSelectionLibraryBtn" data-action-kind="save-library">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M8 5v6h8V5M8 19v-5h8v5"/></svg>
+              <span class="action-label">Salva</span>
+            </button>
+            <button class="action-chip danger" type="button" id="deleteAnnBtn" data-action-kind="delete">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12M10 7V5h4v2M9 10v7M15 10v7M8 7l1 12h6l1-12"/></svg>
+              <span class="action-label">Elimina</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="section" data-inspector-section="crop">
+          <h3>Ritaglio</h3>
+
+          <div class="form-grid">
+            <label class="field">Formato
+              <select id="cropFormat">
+                <option value="free">Libero (manuale)</option>
+                <option value="square">Quadrato · 1:1</option>
+                <option value="4:3">4:3 · Orizzontale</option>
+                <option value="3:4">3:4 · Verticale</option>
+                <option value="3:2">3:2 · Orizzontale</option>
+                <option value="2:3">2:3 · Verticale</option>
+                <option value="16:9">16:9 · Orizzontale</option>
+                <option value="9:16">9:16 · Verticale</option>
+              </select>
+            </label>
+            <button class="btn" id="resetCropBtn">Ripristina riquadro</button>
+            <button class="btn primary" id="applyCropBtn">Conferma ritaglio</button>
+            <button class="btn" id="cancelCropBtn">Annulla</button>
+            <button class="btn danger" id="clearCropBtn">Rimuovi ritaglio applicato</button>
+          </div>
+
+          <div class="hint section-note">
+            I formati mantengono le proporzioni trascinando gli angoli. In modalità libera puoi vincolarle con Shift.<br />
+            Il ritaglio viene esportato come CropBox PDF. Non cancella fisicamente
+            il contenuto esterno, ma lo nasconde.
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <div id="cropQuickActions" class="crop-quick-actions" role="toolbar" aria-label="Azioni ritaglio" hidden>
+    <button class="btn small primary" type="button" data-crop-action="apply" title="Conferma ritaglio">Conferma</button>
+    <button class="btn small" type="button" data-crop-action="reset" title="Ripristina il riquadro iniziale">Ripristina</button>
+    <button class="btn small" type="button" data-crop-action="cancel" title="Annulla le modifiche al ritaglio">Annulla</button>
+  </div>
+</body>
+</html>

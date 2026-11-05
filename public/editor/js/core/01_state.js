@@ -1,0 +1,92 @@
+/* ==========================================================
+   core/01_state.js
+   Stato globale
+   ========================================================== */
+
+(function (App) {
+  App.createDocumentState = function createDocumentState(options = {}) {
+    return {
+      pages: [],
+      selectedPageIndex: -1,
+      selectedAnnId: null,
+      selectedAnnIds: [],
+      selectedNativePdfObjectId: null,
+      selectedNativePdfObjectIds: [],
+      activeGroupId: null,
+      activeGroupEditTransform: null,
+      hoverAnnId: null,
+      hitCycle: null,
+      selectedPageIndexes: [],
+      lastPageSelectionIndex: -1,
+      pagePreviewSelectionActive: false,
+      pendingPdfInsertIndex: null,
+      pendingImageData: null,
+      tool: "select",
+      lastUsedTool: options.lastUsedTool || "text",
+      defaultTextFont: options.defaultTextFont || App.getSetting?.("baseTextFont") || "Helvetica",
+      editingTextAnnId: null,
+      zoom: 1,
+      fitZoom: 1,
+      firstPoint: null,
+      livePreviewPoint: null,
+      livePreviewShiftKey: false,
+      textInsertPreviewPoint: null,
+      imageInsertPreviewPoint: null,
+      pendingLibraryPlacement: null,
+      libraryPlacementPreviewPoint: null,
+      drag: null,
+      renderTask: null,
+      renderToken: 0,
+      nativePdfRenderTimer: null,
+      textLayerToken: 0,
+      nativeAnnotationsLayerToken: 0,
+      currentNativeLinkCount: 0,
+      currentNativeCommentCount: 0,
+      overlayRenderFrame: null,
+      overlayRenderQueued: false,
+      thumbRenderScheduleTimer: null,
+      thumbDrag: null,
+      thumbDragPending: null,
+      thumbDragSuppressClick: false,
+      thumbAutoScrollRAF: null,
+      thumbAutoScrollSpeed: 0,
+      pageWheelAccumulator: 0,
+      pageWheelDirection: 0,
+      pageWheelCooldownUntil: 0,
+      spacePanActive: false,
+      spacePanDragging: false,
+      spacePanSuppressClick: false,
+      selectionBox: null,
+      smartGuides: [],
+      snapLockedActive: false,
+      lastShiftTapTime: 0,
+      isLargePdf: false,
+      history: [],
+      redoStack: [],
+      thumbMap: new Map(),
+      clipboard: options.clipboard || null,
+      library: options.library || { symbols: [], texts: [] },
+      libraryOpen: false,
+      libraryTab: options.libraryTab || "symbols",
+      contextMenuTargetId: null,
+      sidebarMode: "thumbs",
+      thumbnailsExpanded: !!options.thumbnailsExpanded,
+      outlineDirty: true,
+      outlineItems: [],
+      bookmarkTree: [],
+      outlineOpenState: {},
+      customBookmarks: [],
+      liveStatusTimer: null,
+      unsavedChanges: false,
+      lastCleanAt: null,
+      lastExportSucceeded: false,
+      isExporting: false,
+      isSavingProject: false
+    };
+  };
+
+  App.state = App.createDocumentState();
+
+  App.els = {};
+  App.libs = {};
+})(window.PDFStudio);

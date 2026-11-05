@@ -1,0 +1,1004 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import vm from "node:vm";
+import PDFLib from "pdf-lib";
+
+const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+
+async function loadNativeEngine() {
+  const source = await read("public/editor/js/pdf/07_pdf_native_objects_engine.js");
+  const App = { libs: PDFLib };
+  const context = {
+    window: { PDFStudio: App },
+    Uint8Array,
+    Set,
+    Map,
+    WeakMap,
+    Math,
+    Number,
+    Error,
+  };
+  context.window.window = context.window;
+  vm.runInNewContext(source, context);
+  return App;
+}
+
+function decodePageContent(doc, pageIndex = 0) {
+  const contents = doc.getPage(pageIndex).node.Contents();
+  const streams = contents instanceof PDFLib.PDFArray
+    ? Array.from({ length: contents.size() }, (_, index) => contents.lookup(index))
+    : [contents];
+  return streams.map(stream => Buffer.from(PDFLib.decodePDFRawStream(stream).decode()).toString("latin1")).join("\n");
+}
+
+async function createFixture() {
+  const doc = await PDFLib.PDFDocument.create();
+  const page = doc.addPage([420, 300]);
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  page.drawText("TESTO ORIGINALE", {
+    x: 36,
+    y: 260,
+    size: 16,
+    font,
+    color: PDFLib.rgb(0.18, 0.36, 0.62),
+  });
+  page.drawRectangle({ x: 55, y: 105, width: 95, height: 70, color: PDFLib.rgb(0.1, 0.45, 0.9) });
+  const png = await doc.embedPng("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR42mP8z8Dwn4GBgYGJAQoAHgQCAfFmPz8AAAAASUVORK5CYII=");
+  page.drawImage(png, { x: 180, y: 35, width: 80, height: 60 });
+  const secondPage = doc.addPage([420, 300]);
+  secondPage.drawText("SECONDA PAGINA", { x: 36, y: 260, size: 16, font });
+  return new Uint8Array(await doc.save({ useObjectStreams: false }));
+}
+
+test("extracts original text, vectors and images as native PDF objects", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.load(await createFixture(), { updateMetadata: false });
+  const result = App.inspectNativePdfPageInDocument(doc, 0);
+
+  assert.equal(result.objects.length, 3);
+  assert.deepEqual([...result.objects.map(object => object.kind)].sort(), ["image", "text", "vector"]);
+  const textObject = result.objects.find(object => object.kind === "text");
+  assert.match(textObject.label, /Testo PDF originale/);
+  assert.ok(textObject.bboxPdf.x <= 36.1 && textObject.bboxPdf.x >= 35.9);
+  assert.ok(textObject.bboxPdf.y < 260 && textObject.bboxPdf.y > 255);
+  assert.ok(textObject.bboxPdf.w > 80);
+  assert.ok(textObject.bboxPdf.h >= 15);
+});
+
+test("moves native PDF text without rewriting its font or color operators", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.load(await createFixture(), { updateMetadata: false });
+  const before = decodePageContent(doc);
+  const result = App.inspectNativePdfPageInDocument(doc, 0);
+  const textObject = result.objects.find(object => object.kind === "text");
+  const originalTextSegment = before.slice(textObject.rangeStart, textObject.rangeEnd);
+
+  assert.match(originalTextSegment, /\/Helvetica[^\s]* 16 Tf/);
+  assert.match(originalTextSegment, /Tj/);
+  App.setNativePdfObjectTransform(textObject, [1, 0, 0, 1, 28, -14]);
+  App.applyNativePdfObjectsToDocument(doc, 0, result.objects);
+
+  const after = decodePageContent(doc);
+  assert.ok(after.includes(originalTextSegment), "the complete original text block must stay byte-for-byte intact");
+  assert.match(after, /0\.18 0\.36 0\.62 rg/);
+  assert.match(after, /1 0 0 1 28 -14 cm/);
+  assert.match(after, /1 0 0 1 -28 14 cm/);
+  assert.doesNotMatch(
+    after,
+    /q\s+1 0 0 1 28 -14 cm[\s\S]*?% PDF Studio: fine trasformazione oggetto originale\s+Q/,
+    "moving a text block must not hide its inherited font/color state behind q/Q",
+  );
+});
+
+test("keeps inherited PDF text state across separate BT/ET blocks", async () => {
+  const App = await loadNativeEngine();
+  const source = [
+    "BT /F1 12 Tf 1 0 0 1 10 80 Tm (PRIMO) Tj ET",
+    "BT 1 0 0 1 10 50 Tm (SECONDO) Tj ET",
+  ].join("\n");
+
+  const result = App.analyzeNativePdfContentStream(source, new Map(), 0);
+  assert.equal(result.unsupported, false);
+  assert.equal(result.objects.length, 2);
+  assert.deepEqual([...result.objects.map(object => object.kind)], ["text", "text"]);
+  assert.ok(result.objects[1].bboxPdf.w > 1, "the second block must reuse the inherited font size");
+});
+
+test("recognizes inline images without losing the objects that follow them", async () => {
+  const App = await loadNativeEngine();
+  const source = [
+    "q 20 0 0 10 30 40 cm",
+    "BI /W 1 /H 1 /CS /RGB /BPC 8 ID abc EI",
+    "Q",
+    "BT /F1 10 Tf 1 0 0 1 12 90 Tm (DOPO) Tj ET",
+  ].join("\n");
+
+  const tokenized = App.tokenizeNativePdfContent(source);
+  const result = App.analyzeNativePdfContentStream(source, new Map(), 0);
+  assert.equal(tokenized.unsupported, false);
+  assert.ok(tokenized.operators.some(operator => operator.name === "INLINE_IMAGE"));
+  assert.deepEqual([...result.objects.map(object => object.kind)], ["image", "text"]);
+});
+
+test("deletes PDF text paint while preserving font and color state", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.load(await createFixture(), { updateMetadata: false });
+  const result = App.inspectNativePdfPageInDocument(doc, 0);
+  const textObject = result.objects.find(object => object.kind === "text");
+  textObject.deleted = true;
+
+  App.applyNativePdfObjectsToDocument(doc, 0, result.objects);
+  const after = decodePageContent(doc);
+  assert.match(after, /\/Helvetica[^\s]* 16 Tf/);
+  assert.match(after, /0\.18 0\.36 0\.62 rg/);
+  assert.match(after, /\(\) Tj/);
+  assert.doesNotMatch(after, /TESTO ORIGINALE/);
+});
+
+test("treats a Form XObject containing text as one movable text object", async () => {
+  const App = await loadNativeEngine();
+  const source = "q\n2 0 0 2 40 60 cm\n/FmText Do\nQ";
+  const xObjects = new Map([
+    ["/FmText", {
+      kind: "form",
+      bbox: [0, 0, 80, 20],
+      matrix: [1, 0, 0, 1, 0, 0],
+      containsText: true,
+    }],
+  ]);
+
+  const result = App.analyzeNativePdfContentStream(source, xObjects, 0);
+  assert.equal(result.objects.length, 1);
+  assert.equal(result.objects[0].kind, "text");
+  assert.deepEqual(
+    { ...result.objects[0].bboxPdf },
+    { x: 40, y: 60, w: 160, h: 40 },
+  );
+  assert.equal(source.slice(result.objects[0].rangeStart, result.objects[0].rangeEnd), source);
+});
+
+test("ignores empty Form XObjects that would otherwise cover the whole page", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.create();
+  const page = doc.addPage([420, 300]);
+  const formDictionary = doc.context.obj({
+    Type: "XObject",
+    Subtype: "Form",
+    BBox: [0, 0, 420, 300],
+    Resources: {},
+  });
+  const emptyForm = PDFLib.PDFRawStream.of(formDictionary, new Uint8Array());
+  const emptyFormReference = doc.context.register(emptyForm);
+  const emptyFormName = PDFLib.PDFName.of("FmEmpty");
+  page.node.setXObject(emptyFormName, emptyFormReference);
+  page.pushOperators(PDFLib.PDFOperator.of(PDFLib.PDFOperatorNames.DrawObject, [emptyFormName]));
+
+  const loaded = await PDFLib.PDFDocument.load(await doc.save({ useObjectStreams: false }));
+  const result = App.inspectNativePdfPageInDocument(loaded, 0);
+
+  assert.equal(result.objects.length, 0);
+  assert.equal(result.totalDetected, 0);
+});
+
+test("recognizes a painted clipping path only when its graphics state is isolated", async () => {
+  const App = await loadNativeEngine();
+  const isolated = "q\n10 10 40 30 re\nW S\nQ";
+  const unsafe = "10 10 40 30 re\nW S";
+
+  const isolatedResult = App.analyzeNativePdfContentStream(isolated, new Map(), 0);
+  const unsafeResult = App.analyzeNativePdfContentStream(unsafe, new Map(), 0);
+
+  assert.equal(isolatedResult.objects.length, 1);
+  assert.equal(isolatedResult.objects[0].kind, "vector");
+  assert.equal(isolated.slice(isolatedResult.objects[0].rangeStart, isolatedResult.objects[0].rangeEnd), isolated);
+  assert.equal(unsafeResult.objects.length, 0, "a clipping path must not be made movable without a matching q/Q scope");
+});
+
+test("detects every native object without a per-page cap", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.create();
+  const page = doc.addPage([1000, 1000]);
+  const objectCount = 12000;
+  const source = Array.from({ length: objectCount }, (_, index) => `${index % 1000} ${Math.floor(index / 1000)} 0.5 0.5 re f`).join("\n");
+  const stream = doc.context.flateStream(source);
+  const streamRef = doc.context.register(stream);
+  page.node.set(PDFLib.PDFName.of("Contents"), streamRef);
+  const loaded = await PDFLib.PDFDocument.load(await doc.save({ useObjectStreams: false }));
+  const result = App.inspectNativePdfPageInDocument(loaded, 0);
+
+  assert.equal(result.objects.length, objectCount);
+  assert.equal(result.totalDetected, objectCount);
+  assert.equal(result.truncated, false);
+});
+
+test("analyzes a PDF through the background worker protocol", async () => {
+  const [workerSource, engineSource] = await Promise.all([
+    read("public/editor/js/pdf/07a_pdf_native_objects_worker.js"),
+    read("public/editor/js/pdf/07_pdf_native_objects_engine.js"),
+  ]);
+  let messageHandler = null;
+  let response = null;
+  let context;
+  const sandbox = {
+    Uint8Array,
+    Set,
+    Map,
+    WeakMap,
+    Math,
+    Number,
+    Error,
+    addEventListener(type, handler) {
+      if (type === "message") messageHandler = handler;
+    },
+    postMessage(value) { response = value; },
+    importScripts(path) {
+      if (path.endsWith("pdf-lib.min.js")) sandbox.PDFLib = PDFLib;
+      else if (path === "07_pdf_native_objects_engine.js") vm.runInContext(engineSource, context);
+      else throw new Error(`Unexpected worker import: ${path}`);
+    },
+  };
+  sandbox.self = sandbox;
+  context = vm.createContext(sandbox);
+  vm.runInContext(workerSource, context);
+
+  const fixture = await createFixture();
+  await messageHandler({ data: { requestId: 7, sourceBytes: fixture.buffer, pageIndex: 0 } });
+  assert.equal(response.requestId, 7);
+  assert.equal(response.error, undefined);
+  assert.deepEqual([...response.result.objects.map(object => object.kind)].sort(), ["image", "text", "vector"]);
+});
+
+test("rewrites edited PDF content through the cached background worker source", async () => {
+  const [workerSource, engineSource] = await Promise.all([
+    read("public/editor/js/pdf/07a_pdf_native_objects_worker.js"),
+    read("public/editor/js/pdf/07_pdf_native_objects_engine.js"),
+  ]);
+  let messageHandler = null;
+  let response = null;
+  let context;
+  const sandbox = {
+    Uint8Array,
+    Set,
+    Map,
+    WeakMap,
+    Math,
+    Number,
+    Error,
+    addEventListener(type, handler) {
+      if (type === "message") messageHandler = handler;
+    },
+    postMessage(value) { response = value; },
+    importScripts(path) {
+      if (path.endsWith("pdf-lib.min.js")) sandbox.PDFLib = PDFLib;
+      else if (path === "07_pdf_native_objects_engine.js") vm.runInContext(engineSource, context);
+      else throw new Error(`Unexpected worker import: ${path}`);
+    },
+  };
+  sandbox.self = sandbox;
+  context = vm.createContext(sandbox);
+  vm.runInContext(workerSource, context);
+
+  const fixture = await createFixture();
+  await messageHandler({ data: {
+    type: "analyze",
+    requestId: 1,
+    sourceKey: "fixture-source",
+    sourceBytes: fixture.buffer,
+    pageIndex: 0,
+  } });
+  const textObject = response.result.objects.find(object => object.kind === "text");
+  textObject.deleted = true;
+
+  await messageHandler({ data: {
+    type: "render",
+    requestId: 2,
+    sourceKey: "fixture-source",
+    pageIndex: 0,
+    nativeObjects: [textObject],
+  } });
+
+  assert.equal(response.error, undefined);
+  const rendered = await PDFLib.PDFDocument.load(new Uint8Array(response.result));
+  const content = decodePageContent(rendered);
+  assert.match(content, /\(\) Tj/);
+  assert.doesNotMatch(content, /TESTO ORIGINALE/);
+});
+
+test("reuses one transferred PDF source for analysis and background render requests", async () => {
+  const source = await read("public/editor/js/pdf/07b_pdf_native_objects_async.js");
+  const messages = [];
+  const listeners = new Map();
+
+  class FakeWorker {
+    addEventListener(type, handler) { listeners.set(type, handler); }
+    terminate() {}
+    postMessage(message) {
+      messages.push(message);
+      const result = message.type === "render"
+        ? new Uint8Array([7, 8, 9]).buffer
+        : { objects: [], warnings: [], truncated: false, totalDetected: 0 };
+      queueMicrotask(() => listeners.get("message")?.({ data: { requestId: message.requestId, result } }));
+    }
+  }
+
+  const pageInfo = {
+    id: "page-worker-cache",
+    sourceId: "source-worker-cache",
+    sourceBytes: new Uint8Array([1, 2, 3, 4]),
+    sourcePageIndex: 0,
+    nativePdfObjects: [{
+      id: "deleted-object",
+      deleted: true,
+      kind: "vector",
+      streamIndex: 0,
+      streamLength: 10,
+      rangeStart: 0,
+      rangeEnd: 4,
+      segmentFingerprint: "fingerprint",
+      ctm: [1, 0, 0, 1, 0, 0],
+      transformPdf: [1, 0, 0, 1, 0, 0],
+    }],
+  };
+  const App = {
+    getPdfSourceKey: () => pageInfo.sourceId,
+    isNativePdfObjectTransformed: () => false,
+    getNativePdfObjectTransform: object => object.transformPdf,
+  };
+  const context = {
+    window: { PDFStudio: App, Worker: FakeWorker },
+    document: { baseURI: "https://example.test/editor/" },
+    URL,
+    Uint8Array,
+    ArrayBuffer,
+    Set,
+    Map,
+    Error,
+    Promise,
+    queueMicrotask,
+  };
+  context.window.window = context.window;
+  vm.runInNewContext(source, context);
+
+  await App.inspectNativePdfPageResponsive(pageInfo);
+  const rendered = await App.buildNativePdfRenderBytesResponsive(pageInfo);
+
+  assert.deepEqual([...rendered], [7, 8, 9]);
+  assert.equal(messages[0].type, "analyze");
+  assert.ok(messages[0].sourceBytes instanceof ArrayBuffer);
+  assert.equal(messages[1].type, "render");
+  assert.equal(messages[1].sourceBytes, undefined, "the cached source must not be transferred again");
+  assert.equal(messages[1].nativeObjects.length, 1);
+});
+
+test("moves and deletes the exact original content-stream segments", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.load(await createFixture(), { updateMetadata: false });
+  const before = decodePageContent(doc);
+  const result = App.inspectNativePdfPageInDocument(doc, 0);
+  const vector = result.objects.find(object => object.kind === "vector");
+  const image = result.objects.find(object => object.kind === "image");
+  const originalVectorSegment = before.slice(vector.rangeStart, vector.rangeEnd);
+  const originalImageSegment = before.slice(image.rangeStart, image.rangeEnd);
+
+  vector.txPdf = 24;
+  vector.tyPdf = -12;
+  image.deleted = true;
+  App.applyNativePdfObjectsToDocument(doc, 0, result.objects);
+
+  const after = decodePageContent(doc);
+  assert.match(after, /BT[\s\S]*TESTO|BT[\s\S]*Tj/);
+  assert.ok(after.startsWith(before.slice(0, vector.rangeStart)), "the original text operators must stay byte-for-byte unchanged");
+  assert.ok(after.includes(originalVectorSegment), "the moved vector operators must remain byte-for-byte intact");
+  assert.ok(!after.includes(originalImageSegment), "the deleted image invocation must be removed from the original stream");
+  assert.match(after, /1 0 0 1 24 -12 cm/);
+});
+
+test("preserves the full original document when building native render bytes", async () => {
+  const App = await loadNativeEngine();
+  const sourceBytes = await createFixture();
+  const source = await PDFLib.PDFDocument.load(sourceBytes, { updateMetadata: false });
+  const result = App.inspectNativePdfPageInDocument(source, 0);
+  result.objects.find(object => object.kind === "vector").txPdf = 18;
+
+  const pageInfo = {
+    id: "page-preview",
+    sourceBytes,
+    sourcePageIndex: 0,
+    nativePdfObjects: result.objects,
+  };
+  const renderableSource = await PDFLib.PDFDocument.load(await App.getRenderablePdfBytesForPage(pageInfo));
+
+  assert.equal(renderableSource.getPageCount(), 2);
+  assert.match(decodePageContent(renderableSource), /1 0 0 1 18 0 cm/);
+  assert.match(decodePageContent(renderableSource, 1), /BT[\s\S]*SECONDA PAGINA|BT[\s\S]*Tj/);
+});
+
+test("delegates edited render-byte generation to the background builder when available", async () => {
+  const App = await loadNativeEngine();
+  const pageInfo = {
+    id: "page-background-render",
+    sourceBytes: new Uint8Array([1, 2, 3]),
+    sourcePageIndex: 0,
+    nativePdfObjects: [{
+      id: "deleted-a",
+      deleted: true,
+      transformPdf: [1, 0, 0, 1, 0, 0],
+    }],
+  };
+  let receivedPage = null;
+  App.buildNativePdfRenderBytesResponsive = async page => {
+    receivedPage = page;
+    return new Uint8Array([9, 8, 7]);
+  };
+
+  const result = await App.getRenderablePdfBytesForPage(pageInfo);
+  assert.equal(receivedPage, pageInfo);
+  assert.deepEqual([...result], [9, 8, 7]);
+});
+
+test("falls back to compatible local render-byte generation when the worker is unavailable", async () => {
+  const App = await loadNativeEngine();
+  const sourceBytes = await createFixture();
+  const source = await PDFLib.PDFDocument.load(sourceBytes, { updateMetadata: false });
+  const analysis = App.inspectNativePdfPageInDocument(source, 0);
+  const imageObject = analysis.objects.find(object => object.kind === "image");
+  const originalImageSegment = decodePageContent(source).slice(imageObject.rangeStart, imageObject.rangeEnd);
+  imageObject.deleted = true;
+  const pageInfo = {
+    id: "page-worker-fallback",
+    sourceBytes,
+    sourcePageIndex: 0,
+    nativePdfObjects: analysis.objects,
+  };
+  App.buildNativePdfRenderBytesResponsive = async () => {
+    const error = new Error("worker unavailable");
+    error.code = "BACKGROUND_WORKER_UNAVAILABLE";
+    throw error;
+  };
+
+  const rendered = await PDFLib.PDFDocument.load(await App.getRenderablePdfBytesForPage(pageInfo));
+  assert.ok(!decodePageContent(rendered).includes(originalImageSegment));
+});
+
+test("keeps transformed PDF objects in their original paint order", async () => {
+  const App = await loadNativeEngine();
+  const doc = await PDFLib.PDFDocument.load(await createFixture(), { updateMetadata: false });
+  const before = decodePageContent(doc);
+  const result = App.inspectNativePdfPageInDocument(doc, 0);
+  const ordered = [...result.objects].sort((left, right) => left.rangeStart - right.rangeStart);
+  const originalSegments = ordered.map(object => before.slice(object.rangeStart, object.rangeEnd));
+
+  App.setNativePdfObjectTransform(ordered[0], [1.2, 0, 0, 1.2, 14, 8]);
+  App.setNativePdfObjectTransform(ordered[1], [0, 1, -1, 0, 315, 12]);
+  App.applyNativePdfObjectsToDocument(doc, 0, result.objects);
+
+  const after = decodePageContent(doc);
+  const transformedPositions = originalSegments.map(segment => after.indexOf(segment));
+  assert.ok(transformedPositions.every(position => position >= 0), "every exact source segment must remain present");
+  assert.ok(transformedPositions[0] < transformedPositions[1], "native transforms must not reorder content-stream segments");
+  assert.match(after, /1\.2 0 0 1\.2 14 8 cm/);
+  assert.match(after, /0 1 -1 0 315 12 cm/);
+});
+
+async function loadNativeUi(pageInfo, overrides = {}) {
+  const source = await read("public/editor/js/pdf/08_pdf_native_objects_ui.js");
+  const App = {
+    state: {
+      tool: "pdf-object",
+      zoom: 1,
+      selectedPageIndex: 0,
+      selectedAnnId: null,
+      selectedAnnIds: [],
+      selectedNativePdfObjectId: null,
+      selectedNativePdfObjectIds: [],
+      selectionBox: null,
+      drag: null,
+    },
+    getCurrentPage: () => pageInfo,
+    clearAnnotationSelection() {},
+    updateInspectorVisibility() {},
+    renderOverlay() {},
+    setStatus() {},
+    scheduleLocalBackup() {},
+    pushHistory() {},
+    markPageDirty() {},
+    invalidateNativePdfObjectCache() {},
+    queueThumbRender() {},
+    queueRenderOverlay() {},
+    renderCurrentPage: async () => {},
+    getDragThreshold: () => 4,
+    getVisibleRect: () => ({ x: 0, y: 0, w: pageInfo.width || 420, h: pageInfo.height || 300 }),
+    els: {
+      stage: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    },
+    transformPdfPoint: (matrix, x, y) => ({
+      x: matrix[0] * x + matrix[2] * y + matrix[4],
+      y: matrix[1] * x + matrix[3] * y + matrix[5],
+    }),
+    normalizeRect: (x1, y1, x2, y2) => ({
+      x: Math.min(x1, x2),
+      y: Math.min(y1, y2),
+      w: Math.abs(x2 - x1),
+      h: Math.abs(y2 - y1),
+    }),
+    uid: () => "group-test",
+    ...overrides,
+  };
+  const context = {
+    window: { PDFStudio: App },
+    Uint8Array,
+    Set,
+    Map,
+    Math,
+    Number,
+    Date,
+    clearTimeout,
+    setTimeout,
+  };
+  context.window.window = context.window;
+  vm.runInNewContext(source, context);
+  return App;
+}
+
+test("refreshes legacy native analysis to add text while preserving existing edits", async () => {
+  const previousVector = {
+    id: "vector-old",
+    kind: "vector",
+    streamIndex: 0,
+    rangeStart: 100,
+    rangeEnd: 130,
+    segmentFingerprint: "same-vector",
+    bboxPdf: { x: 10, y: 10, w: 20, h: 20 },
+    transformPdf: [1, 0, 0, 1, 12, 7],
+    txPdf: 12,
+    tyPdf: 7,
+    nativePdfGroupId: "saved-group",
+  };
+  const pageInfo = {
+    id: "page-analysis-upgrade",
+    sourceBytes: new Uint8Array([1]),
+    nativePdfObjectsAnalyzed: true,
+    nativePdfObjectsAnalysisVersion: 1,
+    nativePdfObjects: [previousVector],
+  };
+  const refreshedVector = {
+    ...previousVector,
+    id: "vector-new",
+    transformPdf: [1, 0, 0, 1, 0, 0],
+    txPdf: 0,
+    tyPdf: 0,
+    nativePdfGroupId: undefined,
+  };
+  const App = await loadNativeUi(pageInfo, {
+    NATIVE_PDF_OBJECT_ANALYSIS_VERSION: 2,
+    inspectNativePdfPage: async () => ({
+      objects: [
+        refreshedVector,
+        {
+          id: "text-new",
+          kind: "text",
+          streamIndex: 0,
+          rangeStart: 20,
+          rangeEnd: 80,
+          segmentFingerprint: "text",
+          bboxPdf: { x: 20, y: 200, w: 90, h: 16 },
+        },
+      ],
+      warnings: [],
+      truncated: false,
+    }),
+  });
+
+  assert.equal(await App.prepareNativePdfObjectsForPage(pageInfo, { silent: true }), true);
+  assert.equal(pageInfo.nativePdfObjectsAnalysisVersion, 2);
+  assert.equal(pageInfo.nativePdfObjects.length, 2);
+  assert.deepEqual([...pageInfo.nativePdfObjects[0].transformPdf], [1, 0, 0, 1, 12, 7]);
+  assert.equal(pageInfo.nativePdfObjects[0].nativePdfGroupId, "saved-group");
+  assert.equal(pageInfo.nativePdfObjects[1].kind, "text");
+});
+
+test("supports Shift selection, persistent grouping and precise group movement", async () => {
+  const pageInfo = {
+    id: "page-selection",
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfObjects: [
+      { id: "a", label: "A", bboxPdf: { x: 0, y: 0, w: 10, h: 10 } },
+      { id: "b", label: "B", bboxPdf: { x: 20, y: 0, w: 10, h: 10 } },
+      { id: "c", label: "C", bboxPdf: { x: 100, y: 100, w: 10, h: 10 } },
+    ],
+  };
+  let renderOptions = null;
+  const App = await loadNativeUi(pageInfo, {
+    renderCurrentPage: async options => { renderOptions = options; },
+  });
+
+  App.selectNativePdfObject("a");
+  App.selectNativePdfObject("b", true);
+  assert.deepEqual([...App.state.selectedNativePdfObjectIds], ["a", "b"]);
+
+  assert.equal(App.toggleSelectedNativePdfObjectGroup(), true);
+  assert.equal(pageInfo.nativePdfObjects[0].nativePdfGroupId, pageInfo.nativePdfObjects[1].nativePdfGroupId);
+
+  App.clearNativePdfObjectSelection(false);
+  App.selectNativePdfObject("a");
+  assert.deepEqual([...App.state.selectedNativePdfObjectIds], ["a", "b"]);
+
+  App.startNativePdfObjectMove({
+    button: 0,
+    currentTarget: { dataset: { nativePdfObjectId: "a" } },
+    clientX: 0,
+    clientY: 0,
+    shiftKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  App.updateNativePdfObjectMove({ clientX: 12, clientY: 7, shiftKey: false });
+
+  assert.equal(pageInfo.nativePdfObjects[0].txPdf, 12);
+  assert.equal(pageInfo.nativePdfObjects[0].tyPdf, 7);
+  assert.equal(pageInfo.nativePdfObjects[1].txPdf, 12);
+  assert.equal(pageInfo.nativePdfObjects[1].tyPdf, 7);
+  assert.equal(pageInfo.nativePdfObjects[2].txPdf, undefined);
+
+  await App.finishNativePdfObjectMove();
+  assert.equal(renderOptions?.preserveCanvas, true);
+
+  assert.equal(App.toggleSelectedNativePdfObjectGroup(), true);
+  assert.equal(pageInfo.nativePdfObjects[0].nativePdfGroupId, undefined);
+  assert.equal(pageInfo.nativePdfObjects[1].nativePdfGroupId, undefined);
+});
+
+test("selects native PDF objects with a marquee and deletes a group in one render", async () => {
+  const pageInfo = {
+    id: "page-marquee",
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfObjects: [
+      { id: "a", label: "A", bboxPdf: { x: 0, y: 0, w: 10, h: 10 } },
+      { id: "b", label: "B", bboxPdf: { x: 20, y: 0, w: 10, h: 10 } },
+      { id: "c", label: "C", bboxPdf: { x: 100, y: 100, w: 10, h: 10 } },
+    ],
+  };
+  let renderCount = 0;
+  const App = await loadNativeUi(pageInfo, {
+    getSetting: () => false,
+    renderCurrentPage: async options => {
+      assert.equal(options?.preserveCanvas, true);
+      renderCount += 1;
+    },
+  });
+
+  const box = {
+    nativePdfObjects: true,
+    start: { x: -1, y: -1 },
+    current: { x: 35, y: 15 },
+  };
+  assert.deepEqual([...App.getNativePdfObjectMarqueeCandidateIds(box)], ["a", "b"]);
+
+  App.state.drag = { type: "nativePdfObjectMarquee", moved: true, additive: false, originalIds: [] };
+  App.state.selectionBox = box;
+  assert.equal(App.finishNativePdfObjectMarquee(), true);
+  assert.deepEqual([...App.state.selectedNativePdfObjectIds], ["a", "b"]);
+
+  App.toggleSelectedNativePdfObjectGroup();
+  await App.deleteSelectedNativePdfObject();
+  assert.equal(pageInfo.nativePdfObjects[0].deleted, true);
+  assert.equal(pageInfo.nativePdfObjects[1].deleted, true);
+  assert.equal(pageInfo.nativePdfObjects[2].deleted, undefined);
+  assert.equal(renderCount, 1);
+});
+
+test("captures deleted pixels before mutation and starts disintegration after the PDF rerender", async () => {
+  const pageInfo = {
+    id: "page-delete-effect",
+    nativePdfObjects: [{ id: "a", label: "A", bboxPdf: { x: 0, y: 0, w: 10, h: 10 } }],
+  };
+  const timeline = [];
+  const App = await loadNativeUi(pageInfo, { getSetting: () => false });
+  App.state.selectedNativePdfObjectId = "a";
+  App.state.selectedNativePdfObjectIds = ["a"];
+  App.captureNativePdfObjectDisintegration = objects => {
+    assert.equal(objects[0].deleted, undefined);
+    timeline.push("capture");
+    return { marker: "captured" };
+  };
+  App.renderCurrentPage = async options => {
+    assert.equal(options?.preserveCanvas, true);
+    assert.equal(pageInfo.nativePdfObjects[0].deleted, true);
+    timeline.push("render");
+  };
+  App.playNativePdfObjectDisintegration = effect => {
+    assert.equal(effect.marker, "captured");
+    timeline.push("play");
+    return true;
+  };
+
+  assert.equal(await App.deleteSelectedNativePdfObject(), true);
+  assert.deepEqual(timeline, ["capture", "render", "play"]);
+});
+
+test("skips the heavy disintegration and reports real phases for a massive PDF object deletion", async () => {
+  const objectCount = 120;
+  const pageInfo = {
+    id: "page-mass-delete",
+    nativePdfObjects: Array.from({ length: objectCount }, (_, index) => ({
+      id: `object-${index}`,
+      label: `Oggetto ${index}`,
+      bboxPdf: { x: index, y: 0, w: 1, h: 1 },
+    })),
+  };
+  const timeline = [];
+  let toastOptions = null;
+  const App = await loadNativeUi(pageInfo, {
+    getSetting: () => false,
+    renderCurrentPage: async () => timeline.push(["render"]),
+    showToast: (message, type, options) => {
+      timeline.push(["toast", message, type]);
+      toastOptions = options;
+    },
+  });
+  App.captureNativePdfObjectDisintegration = () => {
+    throw new Error("mass deletion must not capture disintegration pixels");
+  };
+  App.beginNativePdfDeleteProgress = (count, options) => timeline.push(["begin", count, options.immediate]);
+  App.updateNativePdfDeleteProgress = (phase, step) => timeline.push(["phase", phase, step]);
+  App.yieldNativePdfDeleteUi = async () => timeline.push(["yield"]);
+  App.finishNativePdfDeleteProgress = () => timeline.push(["finish"]);
+  App.state.selectedNativePdfObjectIds = pageInfo.nativePdfObjects.map(object => object.id);
+
+  assert.equal(await App.deleteSelectedNativePdfObject(), true);
+  assert.ok(pageInfo.nativePdfObjects.every(object => object.deleted === true));
+  assert.deepEqual(timeline, [
+    ["begin", objectCount, true],
+    ["yield"],
+    ["phase", "Preparazione pagina in background", 2],
+    ["yield"],
+    ["render"],
+    ["finish"],
+    ["toast", `${objectCount} oggetti eliminati`, "info"],
+  ]);
+  assert.equal(toastOptions.actionLabel, "Annulla");
+  assert.equal(toastOptions.duration, 6500);
+});
+
+test("starts a native PDF marquee from coordinates outside the page", async () => {
+  const pageInfo = {
+    id: "page-outside-marquee",
+    nativePdfObjects: [],
+  };
+  let prevented = false;
+  const App = await loadNativeUi(pageInfo, {
+    screenToPdfPoint: () => ({ x: -40, y: -25 }),
+  });
+
+  assert.equal(App.startNativePdfObjectMarquee({
+    button: 0,
+    clientX: 10,
+    clientY: 20,
+    shiftKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    preventDefault() { prevented = true; },
+  }), true);
+  assert.equal(prevented, true);
+  assert.deepEqual({ ...App.state.selectionBox.start }, { x: -40, y: -25 });
+});
+
+test("does not gate the PDF object marquee to the page rectangle", async () => {
+  const events = await read("public/editor/js/events/01_stage_events.js");
+
+  assert.match(events, /if \(App\.state\.tool === "pdf-object"\) \{[\s\S]{0,500}findNativePdfObjectAtPoint[\s\S]{0,500}startNativePdfObjectMarquee/);
+  assert.doesNotMatch(events, /isEventInsideStagePage\?\.\(event\)[^\n]*startNativePdfObjectMarquee/);
+});
+
+test("resizes and rotates one shared native PDF selection frame", async () => {
+  const pageInfo = {
+    id: "page-transform",
+    width: 420,
+    height: 300,
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfObjects: [
+      { id: "a", label: "A", bboxPdf: { x: 0, y: 0, w: 10, h: 10 } },
+      { id: "b", label: "B", bboxPdf: { x: 20, y: 0, w: 10, h: 10 } },
+    ],
+  };
+  let renderCount = 0;
+  const App = await loadNativeUi(pageInfo, {
+    renderCurrentPage: async options => {
+      assert.equal(options?.preserveCanvas, true);
+      renderCount += 1;
+    },
+  });
+
+  App.setNativePdfObjectSelection(["a", "b"]);
+  App.startResizeNativePdfSelection({
+    button: 0,
+    currentTarget: { dataset: { resize: "se" } },
+    clientX: 30,
+    clientY: 10,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  App.updateResizeNativePdfSelection({ clientX: 60, clientY: 20, shiftKey: false });
+
+  assert.deepEqual([...pageInfo.nativePdfObjects[0].transformPdf], [2, 0, 0, 2, 0, 0]);
+  assert.deepEqual([...pageInfo.nativePdfObjects[1].transformPdf], [2, 0, 0, 2, 0, 0]);
+  await App.finishResizeNativePdfSelection();
+
+  App.startRotateNativePdfSelection({
+    button: 0,
+    clientX: 30,
+    clientY: -28,
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  App.updateRotateNativePdfSelection({ clientX: 68, clientY: 10, shiftKey: true });
+
+  const firstTransform = [...pageInfo.nativePdfObjects[0].transformPdf].map(value => Math.round(value * 1000) / 1000);
+  const secondTransform = [...pageInfo.nativePdfObjects[1].transformPdf].map(value => Math.round(value * 1000) / 1000);
+  assert.deepEqual(firstTransform, [0, 2, -2, 0, 40, -20]);
+  assert.deepEqual(secondTransform, [0, 2, -2, 0, 40, -20]);
+  await App.finishRotateNativePdfSelection();
+  assert.equal(renderCount, 2);
+});
+
+test("keeps the native PDF selection frame oriented with a rotated object", async () => {
+  const angle = Math.PI / 4;
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const pageInfo = {
+    id: "page-oriented-frame",
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfObjects: [{
+      id: "rotated",
+      bboxPdf: { x: 0, y: 0, w: 20, h: 10 },
+      transformPdf: [cosine, sine, -sine, cosine, 40, 20],
+    }],
+  };
+  const App = await loadNativeUi(pageInfo);
+  App.setNativePdfObjectSelection(["rotated"], { render: false });
+
+  const frame = App.getNativePdfSelectionFrame(pageInfo);
+  assert.ok(frame);
+  assert.deepEqual(
+    [frame.width, frame.height].sort((left, right) => left - right).map(value => Math.round(value)),
+    [10, 20],
+  );
+  assert.ok(Math.abs(frame.axisX.x) > 0.6 && Math.abs(frame.axisX.y) > 0.6);
+  assert.ok(frame.bounds.w > 20 && frame.bounds.h > 20, "the frame bounds may expand, but its edges stay rotated");
+});
+
+test("sorts native hit targets by the original PDF paint sequence", async () => {
+  const App = await loadNativeUi({ nativePdfObjects: [] });
+  const objects = [
+    { id: "last-stream", streamIndex: 1, rangeStart: 1 },
+    { id: "later", streamIndex: 0, rangeStart: 900 },
+    { id: "earlier", streamIndex: 0, rangeStart: 20 },
+  ];
+
+  objects.sort(App.compareNativePdfPaintOrder);
+  assert.deepEqual(objects.map(object => object.id), ["earlier", "later", "last-stream"]);
+});
+
+test("indexes 20000 native objects in chunks and queries only the requested area", async () => {
+  const objectCount = 20000;
+  const pageInfo = {
+    id: "page-spatial-load",
+    width: 1000,
+    height: 500,
+    nativePdfObjectsAnalyzed: true,
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfViewportWidth: 1000,
+    nativePdfViewportHeight: 500,
+    nativePdfObjects: Array.from({ length: objectCount }, (_, index) => ({
+      id: `object-${index}`,
+      kind: "vector",
+      streamIndex: 0,
+      rangeStart: index,
+      bboxPdf: {
+        x: (index % 250) * 4,
+        y: Math.floor(index / 250) * 4,
+        w: 2,
+        h: 2,
+      },
+    })),
+  };
+  const App = await loadNativeUi(pageInfo);
+  let yields = 0;
+  const startedAt = performance.now();
+  const index = await App.buildNativePdfObjectSpatialIndex(pageInfo, {
+    cellSize: 32,
+    yieldEvery: 500,
+    yieldControl: async () => { yields += 1; },
+  });
+  const elapsed = performance.now() - startedAt;
+
+  assert.equal(index.count, objectCount);
+  assert.ok(yields >= 39, "index construction must yield between chunks");
+  assert.ok(elapsed < 5000, `spatial index took ${Math.round(elapsed)}ms`);
+  const nearby = App.queryNativePdfObjectSpatialIndex(pageInfo, { x: 0, y: 0, w: 20, h: 20 });
+  assert.ok(nearby.length > 0 && nearby.length < 100);
+
+  const marqueeIds = App.getNativePdfObjectMarqueeCandidateIds({
+    nativePdfObjects: true,
+    start: { x: 0, y: 0 },
+    current: { x: 20, y: 20 },
+  });
+  assert.equal(marqueeIds.length, 25);
+
+  const frame = App.getNativePdfSelectionFrame(pageInfo, pageInfo.nativePdfObjects);
+  assert.ok(frame?.bounds.w >= 998 && frame?.bounds.h >= 318);
+});
+
+test("spatial hit testing selects the topmost overlapping PDF object", async () => {
+  const pageInfo = {
+    id: "page-spatial-hit",
+    nativePdfObjectsAnalyzed: true,
+    nativePdfViewportTransform: [1, 0, 0, 1, 0, 0],
+    nativePdfViewportWidth: 100,
+    nativePdfViewportHeight: 100,
+    nativePdfObjects: [
+      { id: "under", streamIndex: 0, rangeStart: 10, bboxPdf: { x: 10, y: 10, w: 30, h: 30 } },
+      { id: "over", streamIndex: 0, rangeStart: 20, bboxPdf: { x: 10, y: 10, w: 30, h: 30 } },
+    ],
+  };
+  const App = await loadNativeUi(pageInfo);
+  await App.buildNativePdfObjectSpatialIndex(pageInfo, { yieldControl: async () => {} });
+  assert.equal(App.findNativePdfObjectAtPoint({ x: 20, y: 20 }, pageInfo)?.id, "over");
+});
+
+test("loads the native object tool without creating editor annotations", async () => {
+  const [html, ui, worker, asyncAnalysis, stageEvents, history, project, backup, styles, serviceWorker] = await Promise.all([
+    read("public/editor/index.html"),
+    read("public/editor/js/pdf/08_pdf_native_objects_ui.js"),
+    read("public/editor/js/pdf/07a_pdf_native_objects_worker.js"),
+    read("public/editor/js/pdf/07b_pdf_native_objects_async.js"),
+    read("public/editor/js/events/01_stage_events.js"),
+    read("public/editor/js/core/06_history.js"),
+    read("public/editor/js/project/01_project_file.js"),
+    read("public/editor/js/project/00_local_backup.js"),
+    read("public/editor/style.css"),
+    read("public/editor/sw.js"),
+  ]);
+
+  assert.match(html, /data-tool="pdf-object"/);
+  assert.match(html, /07_pdf_native_objects_engine\.js/);
+  assert.match(html, /07b_pdf_native_objects_async\.js/);
+  assert.match(worker, /importScripts\("07_pdf_native_objects_engine\.js"\)/);
+  assert.match(asyncAnalysis, /new window\.Worker/);
+  assert.match(serviceWorker, /07a_pdf_native_objects_worker\.js/);
+  assert.match(history, /nativePdfObjectSpatialIndex:\s*null/);
+  assert.match(ui, /nativePdfObjects/);
+  assert.match(ui, /nativePdfObjectMarquee/);
+  assert.match(ui, /toggleSelectedNativePdfObjectGroup/);
+  assert.match(ui, /renderNativePdfSelectionBox/);
+  assert.match(ui, /startResizeNativePdfSelection/);
+  assert.match(ui, /startRotateNativePdfSelection/);
+  assert.match(ui, /getNativePdfSelectionFrame/);
+  assert.match(ui, /appendNativePdfPolygon/);
+  assert.match(ui, /compareNativePdfPaintOrder/);
+  assert.match(ui, /preserveCanvas: true/);
+  assert.match(ui, /captureNativePdfObjectDisintegration/);
+  assert.match(ui, /playNativePdfObjectDisintegration/);
+  assert.match(html, /data-inspector-section="pdf-object"/);
+  assert.match(html, /id="nativePdfEditBtn"/);
+  assert.match(html, /id="nativePdfGroupBtn"/);
+  assert.match(html, /id="nativePdfDeleteBtn"/);
+  assert.match(styles, /\.native-pdf-object-frame/);
+  assert.match(styles, /\.native-pdf-object-map/);
+  assert.match(styles, /\.native-pdf-selection-frame/);
+  assert.match(styles, /\.native-pdf-selection-box/);
+  assert.match(styles, /\.native-pdf-selection-handle/);
+  assert.match(styles, /\.native-pdf-selection-rotate-handle/);
+  assert.match(styles, /\.native-pdf-disintegration-fragment/);
+  assert.match(styles, /@keyframes native-pdf-object-disintegrate/);
+  assert.match(stageEvents, /nativePdfObjectResize/);
+  assert.match(stageEvents, /nativePdfObjectRotate/);
+  assert.doesNotMatch(ui, /native-pdf-object-delete/);
+  assert.doesNotMatch(styles, /\.native-pdf-object-delete/);
+  assert.doesNotMatch(ui, /annotations\.push/);
+  assert.match(project, /nativePdfObjects/);
+  assert.match(backup, /transformPdf/);
+});

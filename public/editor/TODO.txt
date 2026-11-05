@@ -1,0 +1,159 @@
+PDF Studio - TODO
+
+Completato:
+- V3.15.0: sostituite esclusivamente le dodici icone SVG fornite, inclusa Cerca in entrambe le posizioni dell'interfaccia.
+- V3.15.0: aggiunti Xavier Mono e Handy al selettore, all'anteprima e all'incorporamento PDF con disponibilità offline.
+- V3.14.0: fumetto su hover, focus e tocco per i commenti standard già presenti nel PDF.
+- V3.14.0: modifica di autore e testo, trascinamento, rimozione, cronologia e persistenza dei commenti PDF esistenti.
+- V3.14.0: applicazione delle modifiche alle annotazioni standard durante l'esportazione normale e protetta.
+- V3.13.1: esportazione compatibile con PDF cifrati tramite conversione progressiva sicura delle pagine.
+- V3.13.1: cache temporanee limitate e memoria di anteprima liberata per l'esportazione di PDF molto grandi.
+- V3.13.1: link esterni e commenti standard preservati anche nel percorso di esportazione dei PDF protetti.
+- V3.13.0: ritaglio proporzionale con Shift, link PDF nativi cliccabili e commenti standard interoperabili.
+- V3.13.0: pannello Commento rifinito con icona outline, feedback, focus visibile e popup accessibile per le note esistenti.
+- V3.12.15: rimosso lo sfondo evidenziato del pulsante X nelle schede documento.
+- V3.12.14: ripristinato il separatore grigio da 1 px tra barra documenti e barra strumenti.
+- V3.12.13: rimosso il sottotitolo del marchio e centrato verticalmente PDF Studio nella barra documenti.
+- V3.12.13: prevenuta selezione/trascinamento accidentale nella toolbar e bloccato lo scroll verticale interno.
+- V3.12.12: barra documenti e barra strumenti uniformate a 54 px con icone e controlli ingranditi.
+- V3.12.12: variante touch uniforme a 56 px con bersagli interattivi da 44 px.
+- V3.12.11: rimossi i testi interni dai quattro pulsanti File mantenendo tooltip e aria-label.
+- V3.12.11: aggiunto l'ingranaggio al floppy di Salva progetto e capovolta verticalmente l'icona Esporta.
+- V3.12.10: comandi File convertiti in pulsanti compatti con icone SVG outline coerenti con la toolbar.
+- V3.12.10: tooltip, etichette accessibili e focus visibile per Apri, Salva progetto, Esporta e Stampa.
+- V3.12.9: pulsante Stampa nella sezione File con generazione in memoria del PDF corrente.
+- V3.12.9: apertura diretta della finestra di stampa senza download e senza alterare lo stato di salvataggio.
+- V3.12.8: backup locale e indice di ripristino limitati ai soli documenti con modifiche non salvate.
+- V3.12.8: pulizia automatica dei backup puliti residui senza eliminare i backup storici potenzialmente recuperabili.
+- V3.12.7: generazione dei PDF modificati spostata nel worker con riuso della sorgente e fallback compatibile.
+- V3.12.7: scambio atomico del canvas dopo il completamento della pagina preparata in background.
+- V3.12.6: eliminazione massiva con indicatore non modale, conteggio e tre fasi reali.
+- V3.12.6: disintegrazione disattivata automaticamente oltre 24 oggetti e comando Annulla nel messaggio finale.
+- V3.12.5: schede documenti spostate nella prima riga e toolbar completa nella seconda.
+- V3.12.5: ordine di tastiera, overflow e area controlli finestra adattati al nuovo header.
+- V3.12.4: pulsante + posizionato subito dopo l'ultima scheda documento aperta.
+- V3.12.3: pulsante Esporta spostato nel gruppo File e rimosso il gruppo separato.
+- V3.12.2: rimossa la chiusura documento globale dalla toolbar superiore.
+- V3.12.2: barra delle schede sempre visibile anche con zero o un solo documento.
+- V3.12.1: drag & drop toolbar con indicatore stabile e riordino applicato soltanto al rilascio.
+- V3.12.1: rimossa l'oscillazione che rendeva impreciso il calcolo della posizione personalizzata.
+- V3.12.0: limite rigido rimosso e rilevamento completo degli oggetti PDF originali.
+- V3.12.0: analisi in Web Worker per mantenere reattivo il thread dell'interfaccia.
+- V3.12.0: indice spaziale incrementale, hit testing e riquadri canvas virtualizzati per pagine molto dense.
+- V3.11.5: effetto di disintegrazione basato sui pixel rimossi durante l'eliminazione degli oggetti PDF originali.
+- V3.11.5: limite di rilevamento aumentato da 3000 a 6000 oggetti PDF originali per pagina.
+- V3.11.5: rianalisi automatica delle pagine gia' elaborate con il limite precedente.
+- V3.11.4: soglia di rilevamento aumentata a 3000 oggetti PDF originali per pagina.
+- V3.11.4: tracciati dipinti con clipping riconosciuti soltanto dentro uno stato grafico q/Q isolato.
+- V3.11.4: selezione a riquadro degli oggetti PDF avviabile anche dall'area esterna al foglio.
+- V3.11.4: comando di aggiornamento rinominato in Aggiorna.
+- V3.11.3: esclusione dei Form XObject vuoti che potevano coprire l'intera pagina e impedire la selezione degli elementi reali.
+- V3.11.3: rianalisi automatica delle pagine gia' salvate con la precedente versione del riconoscimento.
+- V3.11.2: area di lavoro a piena altezza senza banda bianca negli stati vuoto, apertura e chiusura.
+- V3.11.2: calcolo dello zoom iniziale dopo l'attivazione del layout della pagina.
+- V3.11.1: trasformazioni native senza alterare stato grafico, colori, trasparenze o ordine dei livelli.
+- V3.11.1: riconoscimento esteso a stato testuale ereditato, immagini inline e shading.
+- V3.11.1: riquadro di selezione orientato e ruotato insieme a oggetti e gruppi.
+- V3.11.0: testi PDF nativi e Form contenenti testo selezionabili e trasformabili come oggetti originali.
+- V3.11.0: mantenimento byte per byte dei comandi originali di font, colore, spaziatura e resa del testo.
+- V3.11.0: migrazione dell'analisi precedente senza perdita delle modifiche già salvate.
+- V3.10.0: ordine di sovrapposizione degli oggetti PDF originali preservato durante tutte le trasformazioni.
+- V3.10.0: ridimensionamento e rotazione tramite un solo riquadro di selezione, anche per selezioni multiple.
+- V3.10.0: azioni Modifica, Raggruppa/Separa ed Elimina spostate nella barra Proprietà.
+- V3.9.2: corretto il rendering degli oggetti PDF originali che potevano diventare bianchi dopo lo spostamento.
+- V3.9.2: anteprima nativa dal documento completo con mantenimento del doppio buffer.
+- V3.9.1: rendering a doppio buffer senza pagina bianca durante le modifiche native.
+- V3.9.1: selezione multipla con Shift+clic, riquadro, spostamento ed eliminazione collettivi.
+- V3.9.1: riquadri leggeri sugli oggetti disponibili e gruppi PDF persistenti Raggruppa/Separa.
+- V3.9.0: modifica diretta di immagini e grafica vettoriale nei content stream PDF originali.
+- V3.9.0: selezione tramite sole hitbox UI, senza conversione in oggetti o livelli dell'editor.
+- V3.9.0: integrazione modifiche native con undo/redo, progetto, backup, anteprime ed export.
+- V3.8.2: limite massimo dello zoom aumentato al 1000%.
+- V3.8.1: navigazione pagina e sincronizzazione anteprima fluide, senza ricostruzione della lista.
+- V3.8.0: apertura e modifica parallela di piu' documenti tramite schede.
+- V3.8.0: backup separato per documento e recupero sessione non bloccante.
+- V3.8.0: sospensione rendering e pulizia adattiva delle cache dei documenti inattivi.
+- V2.19: inserimento immagini come oggetti modificabili.
+- V2.19: salvataggio immagini nei progetti .pdfstudio.
+- V2.19.1: export PDF delle immagini inserite.
+
+Priorità alta:
+- Verificare export immagini con PNG trasparente, JPG e WEBP convertito.
+- Migliorare precisione rotazione immagini in export se necessario.
+- Aggiungere redo: Ctrl/Cmd + Shift + Z.
+
+Priorità media:
+- Aggiungere coordinate numeriche X/Y/W/H.
+- Migliorare diagnostica progetto .pdfstudio con conteggio immagini.
+- Aggiungere eventuale compressione immagini nel progetto.
+
+Priorità bassa:
+- Valutare gomma e modifica punti per lo strumento Disegno.
+- Aggiungere manifest PWA e icone.
+- Valutare pannello lista oggetti pagina solo se necessario.
+
+Backup locale:
+- Migliorare gestione dimensione massima IndexedDB per PDF molto grandi.
+- Aggiungere indicatore grafico discreto ultimo backup.
+
+Note:
+- Non aggiungere timbri rapidi e firma grafica finché non richiesti.
+- Non modificare i font integrati senza richiesta esplicita.
+
+
+V2.20 completata:
+- Nudge da tastiera per oggetti selezionati.
+- Duplicazione pagina completa con immagini/gruppi/proprietà.
+- Creazione/inserimento pagine da immagini.
+
+Da verificare in uso reale:
+- Supporto HEIC/HEIF variabile in base al browser.
+
+
+V2.21 completata
+- Allinea / Distribuisci con icone SVG inline modificabili.
+
+V2.22 completata
+- Copia/Incolla tra pagine.
+- Taglia oggetti selezionati.
+- Duplica rapido con offset.
+- Incolla immagini/testo da appunti esterni quando il browser espone dati leggibili.
+
+Da verificare in uso reale:
+- Comportamento AutoCAD: dipende dai formati messi negli appunti da AutoCAD e dal browser.
+- Eventuale supporto HTML/SVG da appunti solo se convertibile dal browser.
+
+
+V2.23 completata
+- Libreria richiamabile dalla toolbar.
+- Pannello Libreria sostitutivo del pannello Proprietà.
+- Salvataggio simboli da selezione.
+- Salvataggio testi preimpostati.
+- Esporta/Importa libreria in formato .pdfstudio_lib.
+
+Da verificare in uso reale:
+- Dimensione libreria con molte immagini salvate nei simboli.
+- Eventuale necessità futura di anteprime più dettagliate dei simboli.
+
+V2.23.1 completata
+- Bug fix e ottimizzazione su Libreria e Clipboard.
+- Validazione import .pdfstudio_lib.
+- Normalizzazione simboli/testi salvati e importati.
+- Backup locale aggiornato dopo incolla/duplica/inserimento da libreria.
+
+
+
+V2.24 completata
+- Strumento Disegno / Penna.
+- Proprietà colore, spessore, opacità, stile tratto e ammorbidimento.
+- Oggetto disegno selezionabile, spostabile, ridimensionabile e ruotabile.
+- Supporto export PDF, miniature, copia/incolla e libreria simboli.
+
+Da verificare in uso reale:
+- Fluidità del disegno su PDF molto pesanti o zoom elevati.
+- Eventuale necessità futura di gomma o modifica punti.
+
+V2.24.1 bug fix completato:
+- toolbar senza scrollbar;
+- Libreria come pannello sostitutivo delle Proprietà;
+- immagini aperte come pagine usate come sfondo PDF non modificabile.

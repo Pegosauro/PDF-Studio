@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Studio - Test automatici</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script defer src="js/core/00_namespace.js"></script>
+  <script defer src="js/core/01_state.js"></script>
+  <script defer src="js/core/02_dom.js"></script>
+  <script defer src="js/core/03_utils_base.js"></script>
+  <script defer src="js/core/04_utils_color.js"></script>
+  <script defer src="js/core/05_utils_geometry.js"></script>
+  <script defer src="js/core/06_history.js"></script>
+  <script defer src="js/ui/00_status.js"></script>
+  <script defer src="js/ui/01_page_controls.js"></script>
+  <script defer src="js/ui/02_zoom_controls.js"></script>
+  <script defer src="js/pdf/04_pdf_cache.js"></script>
+  <script defer src="js/pdf/00_pdf_loader.js"></script>
+  <script defer src="js/pdf/01_pdf_main_render.js"></script>
+  <script defer src="js/ui/08_export_progress.js"></script>
+  <script defer src="js/pdf/02_pdf_export_core.js"></script>
+  <script defer src="js/pdf/03_pdf_export_annotations.js"></script>
+  <script defer src="js/thumbnails/00_thumb_cache.js"></script>
+  <script defer src="js/thumbnails/01_thumb_render.js"></script>
+  <script defer src="js/thumbnails/02_thumb_events.js"></script>
+  <script defer src="js/annotations/00_annotations_state.js"></script>
+  <script defer src="js/annotations/01_annotations_render_text.js"></script>
+  <script defer src="js/annotations/02_annotations_render_shapes.js"></script>
+  <script defer src="js/annotations/10_annotations_live_preview.js"></script>
+  <script defer src="js/annotations/11_annotations_rotation.js"></script>
+  <script defer src="js/annotations/12_annotations_alignment.js"></script>
+  <script defer src="js/annotations/14_annotations_hit_test.js"></script>
+  <script defer src="js/annotations/15_annotations_smart_guides.js"></script>
+  <script defer src="js/ui/05_inspector_visibility.js"></script>
+  <script defer src="js/ui/06_floating_toolbar.js"></script>
+  <script defer src="js/ui/07_inspector_sections.js"></script>
+  <script defer src="js/annotations/03_annotations_handles.js"></script>
+  <script defer src="js/annotations/04_annotations_tools.js"></script>
+  <script defer src="js/annotations/05_annotations_text_edit.js"></script>
+  <script defer src="js/annotations/06_annotations_move_resize.js"></script>
+  <script defer src="js/annotations/07_annotations_canvas_preview.js"></script>
+  <script defer src="js/annotations/08_annotations_clipboard.js"></script>
+  <script defer src="js/annotations/09_annotations_layers_lock.js"></script>
+  <script defer src="js/ui/03_context_menu.js"></script>
+  <script defer src="js/ui/04_page_context_menu.js"></script>
+  <script defer src="js/crop/00_crop_render.js"></script>
+  <script defer src="js/crop/01_crop_actions.js"></script>
+  <script defer src="js/crop/02_crop_drag.js"></script>
+  <script defer src="js/pages/00_pages_navigation.js"></script>
+  <script defer src="js/pages/01_pages_actions.js"></script>
+  <script defer src="js/pages/02_pages_selection.js"></script>
+  <script defer src="js/pages/03_pages_rotation.js"></script>
+  <script defer src="js/pages/04_pages_insert.js"></script>
+  <script defer src="js/pages/05_pages_export_selection.js"></script>
+  <script defer src="js/events/00_toolbar_events.js"></script>
+  <script defer src="js/events/01_stage_events.js"></script>
+  <script defer src="js/events/02_keyboard_events.js"></script>
+  <script defer src="js/events/03_file_events.js"></script>
+  <script defer src="js/events/04_window_events.js"></script>
+  <script defer src="js/project/00_local_backup.js"></script>
+  <script defer src="js/project/01_project_file.js"></script>
+  <script defer src="js/documents/00_document_manager.js"></script>
+  <script defer src="js/outline/00_pdf_outline.js"></script>
+  <script defer src="js/outline/01_custom_bookmarks.js"></script>
+  <script defer src="js/outline/02_export_bookmarks.js"></script>
+  <script defer src="js/core/98_diagnostics.js"></script>
+  <script defer src="js/core/99_init.js"></script>
+  <style>
+    body {
+      height: auto;
+      overflow: auto;
+      padding: 24px;
+      background: #f5f5f5;
+    }
+
+    .test-shell {
+      max-width: 980px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #d9d9d9;
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0,0,0,0.10);
+      overflow: hidden;
+    }
+
+    .test-header {
+      padding: 18px 20px;
+      color: white;
+      background: #d71920;
+    }
+
+    .test-content {
+      padding: 20px;
+    }
+
+    .test-row {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid #eeeeee;
+      font-size: 14px;
+    }
+
+    .ok { color: #0f8a3b; font-weight: 700; }
+    .ko { color: #d71920; font-weight: 700; }
+    .warn { color: #a66a00; font-weight: 700; }
+
+    pre {
+      white-space: pre-wrap;
+      padding: 12px;
+      border-radius: 10px;
+      background: #fafafa;
+      border: 1px solid #e5e5e5;
+      overflow: auto;
+    }
+
+    .hidden-fixture {
+      position: fixed;
+      left: -99999px;
+      top: -99999px;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-shell">
+    <div class="test-header">
+      <h1>PDF Studio - Test automatici</h1>
+      <div>Controllo caricamento script, funzioni, DOM e stato base.</div>
+    </div>
+    <div class="test-content">
+      <button class="btn primary" id="runTestsBtn">Esegui test</button>
+      <div id="testResults" style="margin-top:16px"></div>
+    </div>
+  </div>
+
+  <div class="hidden-fixture">
+    <button id="openPdfBtn"></button>
+    <input id="openPdfInput" />
+    <input id="appendPdfInput" />
+    <button id="addBlankBtn"></button>
+    <button id="undoBtn"></button>
+    <button id="duplicatePageBtn"></button>
+    <button id="deletePageBtn"></button>
+    <button id="exportBtn"></button>
+    <nav id="documentTabsBar">
+      <div id="documentTabsList"></div>
+      <button id="documentTabsOpenBtn"></button>
+      <div id="documentRecoveryNotice" class="hidden">
+        <button id="documentRecoveryRestoreBtn"></button>
+        <button id="documentRecoveryDiscardBtn"></button>
+      </div>
+    </nav>
+    <main id="mainWorkspace"></main>
+
+    <div id="sidebarPanel"></div>
+    <button id="sidebarThumbTab"></button>
+    <button id="sidebarOutlineTab"></button>
+    <div id="sidebarThumbView"></div>
+    <div id="sidebarOutlineView"></div>
+    <div id="outlineTree"></div>
+    <div id="outlineStatus"></div>
+    <button id="refreshOutlineBtn"></button>
+    <div id="thumbs"></div>
+    <button id="thumbAddBtn"></button>
+    <div id="dropzone"></div>
+    <div id="status"></div>
+    <div id="stage"></div>
+    <div id="stageWrap"></div>
+    <div id="emptyState"></div>
+    <canvas id="pdfCanvas"></canvas>
+    <div id="pdfTextLayer"></div>
+    <div id="pdfFormLayer"></div>
+    <div id="overlay"></div>
+    <div id="cropBox"></div>
+    <input id="pageNumberInput" />
+    <div id="pageTotalLabel"></div>
+    <button id="prevPageBtn"></button>
+    <button id="nextPageBtn"></button>
+    <input id="zoomInput" />
+    <button id="zoomInBtn"></button>
+    <button id="zoomOutBtn"></button>
+    <button id="fitBtn"></button>
+    <div id="toolStatus"></div>
+    <div id="selectedObjectLabel"></div>
+    <textarea id="textValue"></textarea>
+    <select id="fontFamily"><option value="Helvetica">Helvetica</option></select>
+    <input id="fontSize" value="24" />
+    <input id="textColor" value="#000000" />
+    <select id="fontStyle"><option value="regular">regular</option></select>
+    <select id="textAlign"><option value="left">left</option></select>
+    <input type="checkbox" id="textBgEnabled" />
+    <input id="textBgColor" value="#ffffff" />
+    <input id="textBgOpacity" value="100" />
+    <input id="textBgOpacityRange" value="100" />
+    <input type="checkbox" id="textBorderEnabled" />
+    <input id="textBorderColor" value="#d71920" />
+    <input id="textBorderWidth" value="1" />
+    <input id="shapeStroke" value="#d71920" />
+    <input id="shapeFill" value="#ffffff" />
+    <input id="shapeWidth" value="3" />
+    <input id="shapeOpacity" value="0" />
+    <input id="shapeOpacityRange" value="0" />
+    <input id="highlightColor" value="#ffd400" />
+    <input id="highlightOpacity" value="0.34" />
+    <select id="highlightBlendMode"><option value="multiply">Moltiplica</option></select>
+    <input id="rotationInput" value="0" />
+    <button id="groupAnnBtn"></button>
+    <button id="ungroupAnnBtn"></button>
+    <button id="deleteAnnBtn"></button>
+    <button id="resetCropBtn"></button>
+    <button id="applyCropBtn"></button>
+    <button id="clearCropBtn"></button>
+  </div>
+
+  <script>
+    function addResult(status, message, detail = "") {
+      const container = document.getElementById("testResults");
+      const row = document.createElement("div");
+      row.className = "test-row";
+      row.innerHTML = `<div class="${status}">${status.toUpperCase()}</div><div><strong>${message}</strong>${detail ? `<pre>${detail}</pre>` : ""}</div>`;
+      container.appendChild(row);
+    }
+
+    function runTests() {
+      const App = window.PDFStudio;
+      document.getElementById("testResults").innerHTML = "";
+
+      const tests = [
+        ["pdfjsLib disponibile", () => !!window.pdfjsLib],
+        ["PDFLib disponibile", () => !!window.PDFLib],
+        ["JSZip disponibile", () => !!window.JSZip],
+        ["Namespace PDFStudio disponibile", () => !!App],
+        ["State disponibile", () => !!App.state && Array.isArray(App.state.pages)],
+        ["Cache DOM eseguibile", () => { App.cacheDom(); return Object.keys(App.els).length > 20; }],
+        ["Validazione DOM eseguibile", () => { App.validateDom(); return true; }],
+        ["Funzione loadPdfFiles", () => typeof App.loadPdfFiles === "function"],
+        ["Funzione getPdfDocumentForPage", () => typeof App.getPdfDocumentForPage === "function"],
+        ["Gestione documenti multipli", () => typeof App.createDocumentSession === "function" && !!App.documents],
+        ["Funzione queueVisibleThumbRenders", () => typeof App.queueVisibleThumbRenders === "function"],
+        ["Funzione renderCurrentPage", () => typeof App.renderCurrentPage === "function"],
+        ["Funzione renderOverlay", () => typeof App.renderOverlay === "function"],
+        ["Funzione hitTestAnnotation", () => typeof App.hitTestAnnotation === "function"],
+        ["Funzione renderThumbs", () => typeof App.renderThumbs === "function"],
+        ["Funzione renderPdfOutline", () => typeof App.renderPdfOutline === "function"],
+        ["Funzione setSidebarMode", () => typeof App.setSidebarMode === "function"],
+        ["Funzione exportPdf", () => typeof App.exportPdf === "function"],
+        ["Funzione saveProjectFile", () => typeof App.saveProjectFile === "function"],
+        ["Funzione openProjectFile", () => typeof App.openProjectFile === "function"],
+        ["Funzione handleOpenFiles", () => typeof App.handleOpenFiles === "function"],
+        ["Funzione getSuggestedExportFilename", () => typeof App.getSuggestedExportFilename === "function"],
+        ["Funzione showExportProgress", () => typeof App.showExportProgress === "function"],
+        ["Funzione exportYield", () => typeof App.exportYield === "function"],
+        ["Funzione exportBookmarksToPdf", () => typeof App.exportBookmarksToPdf === "function"],
+        ["Funzione addCustomBookmark", () => typeof App.addCustomBookmark === "function"],
+        ["Funzione setTool", () => typeof App.setTool === "function"],
+        ["Funzione undoLast", () => typeof App.undoLast === "function"],
+        ["Funzione applyCrop", () => typeof App.applyCrop === "function"],
+        ["Funzione insertAt", () => typeof App.insertAt === "function"],
+        ["Funzione duplicateSelectedAnnotation", () => typeof App.duplicateSelectedAnnotation === "function"],
+        ["Funzione copySelectedAnnotation", () => typeof App.copySelectedAnnotation === "function"],
+        ["Funzione pasteAnnotation", () => typeof App.pasteAnnotation === "function"],
+        ["Funzione moveSelectedLayer", () => typeof App.moveSelectedLayer === "function"],
+        ["Funzione toggleSelectedLock", () => typeof App.toggleSelectedLock === "function"],
+        ["Funzione renderLivePreview", () => typeof App.renderLivePreview === "function"],
+        ["Funzione switchToSelectKeepSelection", () => typeof App.switchToSelectKeepSelection === "function"],
+        ["Funzione createFloatingToolbar", () => typeof App.createFloatingToolbar === "function"],
+        ["Funzione snapLineEndpointToAngle", () => typeof App.snapLineEndpointToAngle === "function"],
+        ["Funzione rotateSelectedPages", () => typeof App.rotateSelectedPages === "function"],
+        ["Funzione exportSelectedPages", () => typeof App.exportSelectedPages === "function"],
+        ["Funzione createPageMenus", () => typeof App.createPageMenus === "function"],
+        ["Mappa miniature", () => App.state.thumbMap instanceof Map],
+      ];
+
+      for (const [label, fn] of tests) {
+        try {
+          const ok = fn();
+          addResult(ok ? "ok" : "ko", label);
+        } catch (error) {
+          addResult("ko", label, error.stack || error.message || String(error));
+        }
+      }
+
+      const scripts = Array.from(document.querySelectorAll("script[src]")).map(s => s.getAttribute("src"));
+      addResult("ok", "Script caricati", scripts.join("\n"));
+    }
+
+    document.getElementById("runTestsBtn").addEventListener("click", runTests);
+    window.addEventListener("load", runTests);
+  </script>
+</body>
+</html>
