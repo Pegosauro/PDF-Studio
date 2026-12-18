@@ -489,12 +489,7 @@
       return;
     }
 
-    if (ann.type === "comment") {
-      if (App.els.commentText) App.els.commentText.value = ann.contents || "";
-      if (App.els.commentAuthor) App.els.commentAuthor.value = ann.author || "Autore";
-      if (App.els.commentColor) App.els.commentColor.value = ann.color || "#ffd84d";
-      return;
-    }
+    if (ann.type === "comment") return;
 
     if (ann.type === "line" || ann.type === "arrow") {
       App.normalizeLineAnnotation?.(ann);

@@ -3,7 +3,7 @@
    ========================================================== */
 
 (function () {
-  const APP_VERSION = "3.23.4";
+  const APP_VERSION = "3.23.5";
   const FORCE_UPDATE_STATE_KEY = "pdfStudio.forceUpdateState";
   const LAST_UPDATE_CHECK_KEY = "pdfStudio.lastUpdateCheck";
   let installPrompt = null;

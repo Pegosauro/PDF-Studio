@@ -340,7 +340,7 @@
     options = {}
   ) {
     const layer = App.els.pdfNativeAnnotationsLayer;
-    if (!layer) return;
+    if (!layer || App.hasOpenCommentComposer?.()) return;
     clearTimeout(nativeCommentOpenTimer);
     clearTimeout(nativeCommentCloseTimer);
     const triggerId = trigger.dataset.nativeCommentId || "";
@@ -695,6 +695,7 @@
         }
       });
 
+      App.refreshCommentWorkspace?.();
       layer.classList.toggle(
         "has-native-pdf-annotations",
         stateRef.currentNativeLinkCount + stateRef.currentNativeCommentCount > 0

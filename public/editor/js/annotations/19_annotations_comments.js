@@ -6,57 +6,8 @@
 (function (App) {
   const DEFAULT_SIZE = 28;
 
-  App.insertCommentAt = async function insertCommentAt(pageInfo, point) {
-    if (!pageInfo || !point) return;
-
-    const size = DEFAULT_SIZE;
-    const contents = String(App.els.commentText?.value || "Nuovo commento").trim() || "Nuovo commento";
-    const author = String(App.els.commentAuthor?.value || "Autore").trim() || "Autore";
-
-    App.pushHistory?.("inserimento commento PDF");
-
-    const ann = {
-      id: App.uid(),
-      type: "comment",
-      x: App.clamp(point.x - size / 2, 0, Math.max(0, pageInfo.width - size)),
-      y: App.clamp(point.y - size / 2, 0, Math.max(0, pageInfo.height - size)),
-      w: size,
-      h: size,
-      contents,
-      author,
-      subject: "Commento",
-      color: App.els.commentColor?.value || "#ffd84d",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      rotation: 0
-    };
-
-    pageInfo.annotations.push(ann);
-    App.state.selectedAnnId = ann.id;
-    App.state.selectedAnnIds = [ann.id];
-    App.markPageDirty?.();
-    App.switchToSelectKeepSelection?.();
-    App.loadAnnotationProps?.(ann);
-    App.renderOverlay?.();
-    await App.renderThumbs?.();
-
-    requestAnimationFrame(() => {
-      App.els.commentText?.focus?.();
-      App.els.commentText?.select?.();
-    });
-
-    App.setStatus?.("Commento PDF inserito. Scrivi la nota nel pannello Proprietà.");
-  };
-
-  App.applyCommentProps = function applyCommentProps(ann) {
-    if (!ann || ann.type !== "comment") return;
-    ann.contents = String(App.els.commentText?.value || "").trim() || "Nuovo commento";
-    ann.author = String(App.els.commentAuthor?.value || "Autore").trim() || "Autore";
-    ann.color = App.els.commentColor?.value || ann.color || "#ffd84d";
-    ann.subject = ann.subject || "Commento";
-    ann.updatedAt = new Date().toISOString();
-    ann.w = DEFAULT_SIZE;
-    ann.h = DEFAULT_SIZE;
+  App.insertCommentAt = function insertCommentAt(pageInfo, point) {
+    return App.startCommentDraft?.(pageInfo, point);
   };
 
   App.createCommentNode = function createCommentNode(ann, visible) {
@@ -86,7 +37,7 @@
       event?.preventDefault?.();
       event?.stopPropagation?.();
       App.selectAnnotation?.(ann.id);
-      requestAnimationFrame(() => App.els.commentText?.focus?.());
+      App.openWorkspaceComment?.(ann, node);
     };
 
     node.addEventListener("dblclick", focusEditor);

@@ -40,9 +40,6 @@
     App.state.selectedAnnId = null;
     App.state.selectedAnnIds = [];
     if (tool === "text") App.applyDocumentTextFontToInspector?.();
-    if (tool === "comment" && App.els?.commentText) {
-      App.els.commentText.value = "Nuovo commento";
-    }
     if (tool !== "pdf-object") {
       App.state.selectedNativePdfObjectId = null;
       App.state.selectedNativePdfObjectIds = [];

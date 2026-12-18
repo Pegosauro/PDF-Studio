@@ -183,9 +183,6 @@
       App.els.highlightOpacity,
       App.els.highlightOpacityRange,
       App.els.highlightBlendMode,
-      App.els.commentText,
-      App.els.commentAuthor,
-      App.els.commentColor,
       App.els.rotationInput
     ].filter(Boolean);
 

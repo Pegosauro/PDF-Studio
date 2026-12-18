@@ -746,6 +746,7 @@
     App.setStatus(format === "pdf" ? "Esportazione PDF..." : `Esportazione ${format.toUpperCase()}...`);
 
     try {
+      const commentSnapshot = format === "pdf" ? App.captureCommentExport?.(exportIndexes) : null;
       const result = await App.createExportPdfBytes(pageIndexes, pdfFilename);
       if (!result?.bytes) return false;
 
@@ -753,6 +754,7 @@
         App.updateExportPhase?.("Salvataggio PDF...", 100);
         const blob = new Blob([result.bytes], { type: "application/pdf" });
         await App.saveExportBlob(blob, pdfFilename, saveTarget);
+        App.confirmCommentExport?.(commentSnapshot);
       } else {
         App.updateExportPhase?.("Preparazione immagini...", 99);
         await App.exportImagesFromPages(pageIndexes, {

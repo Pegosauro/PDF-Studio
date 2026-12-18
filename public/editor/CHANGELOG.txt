@@ -1,3 +1,8 @@
+PDF Studio 3.23.5 - Scrittura e salvataggio dei commenti
+- Editor ancorato al punto sulla pagina e pannello commenti del documento.
+- Le bozze restano nella scheda aperta finché non vengono confermate o annullate.
+- Stato distinto tra commento aggiunto al documento e file PDF esportato.
+
 PDF Studio 3.23.4 - Effetti immagine
 - Ombra e contorno colorato indipendenti in Proprietà, con spessore in punti.
 - Effetti modificabili dopo la riapertura del progetto e mantenuti nelle esportazioni.

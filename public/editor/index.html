@@ -64,6 +64,7 @@
   <script defer src="js/annotations/17_annotations_line_markers.js"></script>
   <script defer src="js/annotations/18_inspector_graphic_pickers.js"></script>
   <script defer src="js/annotations/19_annotations_comments.js"></script>
+  <script defer src="js/annotations/21_comment_workspace.js"></script>
   <script defer src="js/annotations/15_annotations_smart_guides.js"></script>
   <script defer src="js/ui/05_inspector_visibility.js"></script>
   <script defer src="js/ui/06_floating_toolbar.js"></script>
@@ -327,7 +328,7 @@
 
           <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
             <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
-            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.23.4</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
+            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.23.5</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
             <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" aria-live="polite">Controlla se è disponibile una nuova versione dell’app.</p></div><div class="settings-card-actions"><button class="btn small primary" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button></div></div>
             <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
             <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
@@ -500,6 +501,7 @@
             <div class="panel-title">Proprietà</div>
             <div class="hint">Modifica oggetti e proprietà</div>
           </div>
+          <button type="button" class="btn small" id="commentWorkspaceToggle" aria-controls="commentWorkspaceList" aria-pressed="false">Commenti</button>
         </div>
 
         <div class="library-panel hidden" id="libraryPanel" aria-label="Libreria simboli e testi">
@@ -995,32 +997,10 @@
         </div>
 
         <div class="section" data-inspector-section="comment">
-          <h3>Commento PDF</h3>
-
-          <div class="form-grid">
-            <label>
-              Commento
-              <textarea id="commentText" rows="4" maxlength="4000" placeholder="Scrivi il commento…">Nuovo commento</textarea>
-            </label>
-
-            <div class="row">
-              <label>
-                Autore
-                <input type="text" id="commentAuthor" value="Autore" maxlength="120" />
-              </label>
-
-              <label>
-                Colore icona
-                <input type="color" id="commentColor" value="#ffd84d" />
-              </label>
-            </div>
-
-            <div class="hint section-note">
-              Il commento viene salvato come annotazione standard PDF ed è leggibile anche con altri programmi.
-            </div>
-          </div>
+          <h3>Commenti del documento</h3>
+          <p class="hint">Le bozze restano nella scheda aperta e non vengono esportate.</p>
+          <div id="commentWorkspaceList" aria-label="Bozze e commenti del documento"></div>
         </div>
-
 
         <div class="section" data-inspector-section="rotation">
           <h3>Rotazione</h3>
@@ -1129,5 +1109,36 @@
     <button class="btn small" type="button" data-crop-action="reset" title="Ripristina il riquadro iniziale">Ripristina</button>
     <button class="btn small" type="button" data-crop-action="cancel" title="Annulla le modifiche al ritaglio">Annulla</button>
   </div>
+  <section id="commentComposer" hidden role="dialog" aria-labelledby="commentComposerTitle">
+    <div class="comment-composer-head">
+      <div>
+        <h2 id="commentComposerTitle">Nuovo commento</h2>
+        <p id="commentComposerMeta" class="hint"></p>
+      </div>
+      <button type="button" class="btn small" id="commentClose" aria-label="Chiudi commento">×</button>
+    </div>
+    <form id="commentComposerForm">
+      <label class="sr-only" for="commentText">Testo del commento</label>
+      <textarea id="commentText" rows="3" maxlength="4000" placeholder="Scrivi il commento…" required></textarea>
+      <details id="commentDetails">
+        <summary>Autore e colore</summary>
+        <div class="comment-composer-fields">
+          <label>Autore <input id="commentAuthor" type="text" maxlength="120" value="Autore" /></label>
+          <label>Colore <input id="commentColor" type="color" value="#ffd84d" /></label>
+        </div>
+      </details>
+      <div class="comment-composer-actions">
+        <button type="button" class="btn small" id="commentCancel">Annulla</button>
+        <button type="submit" class="btn small primary" id="commentSave" disabled>Salva commento</button>
+      </div>
+    </form>
+    <div id="commentRead" hidden>
+      <p id="commentReadBody"></p>
+      <div class="comment-composer-actions">
+        <small id="commentReadStatus" role="status"></small>
+        <button type="button" class="btn small" id="commentEdit">Modifica</button>
+      </div>
+    </div>
+  </section>
 </body>
 </html>
