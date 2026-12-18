@@ -9623,6 +9623,11 @@ html[data-theme="dark"] .color-palette-swatch { border-color: #ffffff40; }
 }
 
 /* PDF selection uses one fill over the selected glyph boxes. */
+/* PDF.js positions words in unrotated page coordinates. */
+.cad-lettering[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.cad-lettering[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.cad-lettering[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.stage[data-tool="select"]:not(.shape-hit-cursor) .cad-lettering span { cursor: text; }
 .pdf-text-layer br { font-size: 0; line-height: 0; pointer-events: none; }
 .pdf-text-layer .pdf-text-space { pointer-events: none; }
 .stage .pdf-text-layer.has-selection-ink ::selection,

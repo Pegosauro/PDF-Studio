@@ -47,12 +47,13 @@
     if (!pageInfo || pageInfo.blank || !pdfPage || !viewport) return;
 
     try {
-      const textContent = await pdfPage.getTextContent();
+      const textContent = await App.getSelectablePdfTextContent(pageInfo, pdfPage);
       if (App.state !== stateRef || token !== stateRef.renderToken || localToken !== stateRef.textLayerToken) return;
       App.cachePdfSearchTextContent?.(pageInfo, textContent);
 
       const content = document.createElement("div");
       content.className = "pdf-text-layer-content textLayer";
+      if (textContent.cadLettering) content.classList.add("cad-lettering");
       content.style.left = `${-(visible.x || 0) * stateRef.zoom}px`;
       content.style.top = `${-(visible.y || 0) * stateRef.zoom}px`;
       content.style.width = `${viewport.width}px`;

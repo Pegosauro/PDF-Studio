@@ -61,6 +61,11 @@ self.addEventListener("message", async event => {
     }
 
     const result = self.PDFStudio.inspectNativePdfPageInDocument(doc, pageIndex);
+    if (type === "cadText") {
+      if (!self.PDFStudio.cadTextContent) importScripts("05a_pdf_cad_text.js");
+      self.postMessage({ requestId, type, result: self.PDFStudio.cadTextContent(result.objects) });
+      return;
+    }
     self.postMessage({ requestId, type, result });
   } catch (error) {
     self.postMessage({

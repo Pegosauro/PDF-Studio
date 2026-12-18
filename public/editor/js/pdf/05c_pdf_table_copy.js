@@ -48,7 +48,7 @@
     let tables;
     try {
       const pdfPage = await App.getPdfPageForPageInfo(page);
-      const [text, list] = await Promise.all([pdfPage.getTextContent(), pdfPage.getOperatorList()]);
+      const [text, list] = await Promise.all([App.getSelectablePdfTextContent(page, pdfPage), pdfPage.getOperatorList()]);
       if (!dialog.open || page !== App.getCurrentPage()) return dialog.close();
       const viewport = pdfPage.getViewport({ scale: 1, rotation: 0 });
       tables = App.detectPdfTables(text, list, window.pdfjsLib, viewport);

@@ -43,7 +43,7 @@
       const pending = (async () => {
         const page = await App.getPdfPageForPageInfo?.(pageInfo, { sourceOnly: true });
         if (!page) return { text: "" };
-        const textContent = await page.getTextContent();
+        const textContent = await App.getSelectablePdfTextContent(pageInfo, page);
         return { text: App.textFromPdfTextContent?.(textContent) || "" };
       })();
 

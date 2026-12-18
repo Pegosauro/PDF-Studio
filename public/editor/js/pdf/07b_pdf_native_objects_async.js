@@ -121,6 +121,8 @@
     }
   }
 
+  App.recognizeCadTextResponsive = pageInfo => requestWithCachedSource("cadText", pageInfo);
+
   App.inspectNativePdfPageResponsive = async function inspectNativePdfPageResponsive(pageInfo) {
     if (!pageInfo?.sourceBytes || pageInfo.blank) {
       throw new Error("Questa pagina non contiene un PDF originale modificabile.");

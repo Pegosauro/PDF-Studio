@@ -15,7 +15,7 @@
     "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
     "W", "W*", "y", "'", "\""
   ]);
-  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 8;
+  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 9;
   const IDENTITY_MATRIX = Object.freeze([1, 0, 0, 1, 0, 0]);
   const editedBytesCache = new Map();
 
@@ -765,10 +765,27 @@
 
   // Recognise runs of pen lettering, without inferring Unicode. Each selection
   // owns only its original intervals, never the material between those intervals.
-  function groupCadLettering(objects) {
+  function groupCadLettering(objects, source) {
+    // Preserve the contour only for compact filled lettering (e.g. balloons).
+    // It is used for recognition, never to split or repaint a filled path.
+    function contour(part) {
+      if (!/^f\*?$/i.test(part.originalOperator) || part.rangeEnd-part.rangeStart>8192) return;
+      const points = [];
+      const { operators } = App.tokenizeNativePdfContent(source.slice(part.rangeStart, part.rangeEnd));
+      for (const op of operators) {
+        if (op.name === "m" && points.length) return;
+        if (op.name === "m" || op.name === "l") {
+          const [x,y] = numericOperands(op);
+          const point = App.transformPdfPoint(part.ctm, x, y);
+          points.push(point.x, point.y);
+        } else if (!["h","f","F","f*"].includes(op.name)) return;
+      }
+      if (points.length >= 4) return points.concat(points.slice(0,2));
+    }
+
     const groups = new Map(), used = new Set();
     const positions = new Map(objects.map((object,index)=>[object,index]));
-    function collect(items) {
+    function collect(items, verticalLettering = false) {
       items.sort((a,b) => a.rangeStart-b.rangeStart);
       const first = items[0];
       let bboxPdf = boundsToBox(items.reduce((bounds,o) => includeBox(bounds,o.bboxPdf), null));
@@ -795,10 +812,13 @@
         originalOperator,strokePoints,strokeRadius,bboxPdf,id}) => ({
         rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator,strokePoints,strokeRadius,bboxPdf,id
       }));
+      for (const part of vectorParts) {
+        if (!part.strokePoints) part.contourPoints = contour(part);
+      }
       groups.set(first, {
         ...first, id:first.id+"-lettering", kind:"text", label:"Testo vettoriale",
         strokePoints:undefined, strokePart:undefined, strokeRadius:undefined,
-        bboxPdf, vectorParts
+        bboxPdf, vectorParts, verticalLettering
       });
       items.forEach(item => used.add(item));
     }
@@ -930,7 +950,7 @@
             if (!major.length || (!aligned.length && major.length<2)) continue;
           } else if (aligned.length<3 || row.right-row.left<size*1.5 ||
                      major.length<row.items.length*.45 || row.items.some(t=>t.w>size*1.15)) continue;
-          collect(row.items.map(t=>t.o));
+          collect(row.items.map(t=>t.o), vertical);
         }
       }
       scan(true);
@@ -1337,7 +1357,7 @@
 
     for (const scope of scopeStack) scope.end = -1;
     return {
-      objects: groupCadLettering(finalizeNativeCandidates(source, operators, candidates, scopesById, streamIndex)),
+      objects: groupCadLettering(finalizeNativeCandidates(source, operators, candidates, scopesById, streamIndex), source),
       unsupported: false,
       reason: null,
       finalState: {
