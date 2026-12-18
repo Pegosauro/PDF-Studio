@@ -1,3 +1,7 @@
+PDF Studio 3.23.7 - Modifica diretta dei commenti
+- Indica il commento con il mouse o toccalo per modificare direttamente il testo.
+- Icona più discreta, con un’area interattiva più ampia del simbolo.
+
 PDF Studio 3.23.6 - Ricarica dalle impostazioni
 - Ricarica app in Informazioni app: cerca aggiornamenti senza chiudere l’app.
 - Ripristina le schede PDF aperte e protegge le bozze dei commenti.

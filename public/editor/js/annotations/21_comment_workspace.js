@@ -8,9 +8,11 @@
   let listKey = "";
   let scan = null;
   let sending = false;
+  let hoverOpen = 0;
+  let hoverClose = 0;
 
   function workspace(state = App.state) {
-    if (!local.has(state)) local.set(state, { drafts: new Map(), exported: new Map(), panel: false, author: "Autore", color: "#ffd84d" });
+    if (!local.has(state)) local.set(state, { drafts: new Map(), edits: new Map(), exported: new Map(), panel: false, author: "Autore", color: "#ffd84d" });
     return local.get(state);
   }
 
@@ -47,45 +49,72 @@
   App.hasOpenCommentComposer = () => !!active;
   App.closeCommentWorkspace = () => close(true);
 
-  App.findCommentBlockingReload = function findCommentBlockingReload() {
-    if (active?.editing && !active.draft) {
-      const a = active.annotation;
-      if (ui.text.value.trim() !== (a.contents || "") ||
-          ui.author.value.trim() !== (a.author || "") ||
-          ui.color.value !== a.color) return { editing: true };
+  function fields() {
+    return { text: ui.text.value, author: ui.author.value, color: ui.color.value };
+  }
+
+  function recordChanges() {
+    if (!active?.editing) return;
+    const value = fields();
+    if (active.draft) {
+      Object.assign(active.draft, value);
+      return;
     }
+    const a = active.annotation;
+    const w = workspace(active.state);
+    const changed = value.text.trim() !== (a.contents || "") ||
+      value.author.trim() !== (a.author || "Autore") || value.color !== (a.color || "#ffd84d");
+    if (changed) w.edits.set(a.id, { ...value, id: a.id, pageId: active.pageId });
+    else w.edits.delete(a.id);
+  }
+
+  App.findCommentBlockingReload = function findCommentBlockingReload() {
     const docs = App.getOpenDocuments?.() || [];
     const current = docs.find(doc => doc.state === App.state);
     for (const doc of [{ id: current?.id, state: App.state }, ...docs.filter(doc => doc !== current)]) {
       const w = local.get(doc.state);
       const draft = [...(w?.drafts.values() || [])].find(d => d.text.trim() && doc.state.pages.some(p => p.id === d.pageId));
-      if (draft) return { state: doc.state, id: doc.id, draft };
+      if (draft) return { state: doc.state, id: doc.id, pending: draft, type: "new" };
+      const edit = [...(w?.edits.values() || [])].find(d => doc.state.pages.some(p => p.id === d.pageId && p.annotations.some(a => a.id === d.id)));
+      if (edit) return { state: doc.state, id: doc.id, pending: edit, type: "edit" };
+      const native = App.getPendingNativeCommentEdit?.(doc.state);
+      if (native) return { state: doc.state, id: doc.id, pending: native, type: "native" };
     }
     return null;
   };
 
   App.resumeCommentBeforeReload = async function resumeCommentBeforeReload() {
-    const pending = App.findCommentBlockingReload();
-    if (!pending) return;
+    const recovery = App.findCommentBlockingReload();
+    if (!recovery) return;
+    const { state, id, type, pending } = recovery;
     App.closeSettingsPanel?.();
-    if (pending.editing) { ui.text.focus(); return; }
-    if (App.state !== pending.state && !await App.activateDocumentSession?.(pending.id)) return;
-    const index = App.state.pages.findIndex(p => p.id === pending.draft.pageId);
+    if (App.state !== state && !await App.activateDocumentSession?.(id)) return;
+    const index = App.state.pages.findIndex(p => p.id === pending.pageId);
     if (index < 0) return;
     if (App.state.selectedPageIndex !== index) await App.selectPage(index);
     const page = App.getCurrentPage();
-    if (page?.id === pending.draft.pageId) open(page, pending.draft, null, ui.toggle);
+    if (page?.id !== pending.pageId) return;
+    if (type === "new") open(page, pending, null, ui.toggle);
+    else if (type === "edit") {
+      const a = page.annotations.find(a => a.id === pending.id);
+      if (a) open(page, null, a, ui.toggle);
+    } else {
+      App.els.pdfNativeAnnotationsLayer?.querySelector(`[data-native-comment-id="${CSS.escape(pending.key)}"]`)?.click();
+    }
   };
 
   function close(keep = true, focus = false) {
+    clearTimeout(hoverOpen);
+    clearTimeout(hoverClose);
     if (!active) return;
     const current = active;
     active = null;
     const w = workspace(current.state);
     if (current.draft && (!keep || !current.draft.text.trim())) w.drafts.delete(current.draft.id);
+    if (current.annotation && !keep) w.edits.delete(current.annotation.id);
     ui.panel.hidden = true;
     if (App.state === current.state) {
-      App.queueRenderOverlay?.();
+      if (current.draft) App.queueRenderOverlay?.();
       updateList(true);
       if (current.draft && keep && current.draft.text.trim()) App.setStatus?.("Bozza conservata nei Commenti");
     }
@@ -122,35 +151,87 @@
     ui.panel.style.top = `${py}px`;
   }
 
-  function open(page, draft, annotation, trigger, editing = false) {
+  function updateSave() {
+    if (!active?.editing) return;
+    const w = workspace(active.state);
+    ui.save.disabled = !ui.text.value.trim() || (!active.draft && !w.edits.has(active.annotation.id));
+  }
+
+  function setCommentStatus(annotation) {
+    const label = annotation
+      ? (workspace().exported.get(annotation.id) === revision(annotation) ? "Incluso nel PDF esportato" : "Nel documento · da esportare")
+      : "";
+    ui.readStatus.textContent = label;
+    ui.formStatus.textContent = label;
+    ui.formStatus.hidden = !label;
+  }
+
+  function scheduleHoverClose() {
+    clearTimeout(hoverOpen);
+    clearTimeout(hoverClose);
+    hoverClose = setTimeout(() => {
+      if (!active?.hover || ui.panel.matches(":hover") || active.trigger?.matches?.(":hover") ||
+          ui.panel.contains(document.activeElement)) return;
+      if (workspace(active.state).edits.has(active.annotation.id)) return;
+      close(true);
+    }, 350);
+  }
+
+  function open(page, draft, annotation, trigger, options = {}) {
     if (!ui || !page) return;
-    if (active?.draft === draft && draft && active.pageId === page.id) { ui.text.focus(); return; }
+    const hover = !!options.hover;
+    if (active?.state === App.state && active.pageId === page.id &&
+        ((draft && active.draft === draft) || (annotation && active.annotation?.id === annotation.id))) {
+      if (!hover) {
+        active.hover = false;
+        active.trigger = trigger?.isConnected ? trigger : active.trigger;
+        (active.editing ? ui.text : ui.close).focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (hover && active && (!active.hover || ui.panel.contains(document.activeElement) ||
+        workspace(active.state).edits.has(active.annotation?.id))) return;
     close(true);
     App.closeNativePdfCommentPopup?.();
-    if (App.isMobileWorkspace?.() && App.mobile?.panel) App.openMobilePanel?.(null);
-    active = { state: App.state, pageId: page.id, draft, annotation, trigger, editing: !!draft || editing };
+    if (!hover && App.isMobileWorkspace?.() && App.mobile?.panel) App.openMobilePanel?.(null);
+    const editable = !!draft || !App.isAnnotationLocked?.(annotation);
+    active = { state: App.state, pageId: page.id, draft, annotation, trigger, editing: editable, hover };
     const w = workspace();
-    const editable = active.editing && !App.isAnnotationLocked?.(annotation);
-    const src = draft || annotation;
-    ui.title.textContent = draft ? ("Nuovo commento") : (editable ? "Modifica commento" : (annotation.author || "Autore"));
+    const src = draft || w.edits.get(annotation.id);
+    ui.title.textContent = draft ? "Nuovo commento" : "Commento";
     ui.meta.textContent = `Pagina ${App.state.selectedPageIndex + 1}`;
     ui.panel.hidden = false;
     ui.form.hidden = !editable;
     ui.read.hidden = editable;
-    ui.text.value = draft ? src.text : src.contents || "";
-    ui.author.value = src.author || w.author;
-    ui.color.value = src.color || w.color;
-    ui.save.disabled = !ui.text.value.trim();
-    ui.edit.hidden = !!annotation && !!App.isAnnotationLocked?.(annotation);
+    ui.text.value = src?.text ?? annotation?.contents ?? "";
+    ui.author.value = src?.author ?? annotation?.author ?? w.author;
+    ui.color.value = src?.color || annotation?.color || w.color;
     ui.body.textContent = annotation?.contents || "";
-    ui.readStatus.textContent = annotation ? (w.exported.get(annotation.id) === revision(annotation) ? "Incluso nel PDF esportato" : "Nel documento · da esportare") : "";
+    setCommentStatus(annotation);
+    updateSave();
     ui.details.open = false;
     position();
-    App.renderOverlay?.();
-    updateList(true);
-    if (editable) ui.text.focus({ preventScroll: true });
-    else ui.close.focus({ preventScroll: true });
+    if (draft) App.renderOverlay?.();
+    if (!hover) (editable ? ui.text : ui.close).focus({ preventScroll: true });
   }
+
+  App.bindWorkspaceCommentHover = function bindWorkspaceCommentHover(ann, node) {
+    node.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "mouse" || event.buttons || !["select", "comment"].includes(App.state.tool) ||
+          App.state.drag || !App.els.settingsPanel?.classList.contains("hidden")) return;
+      clearTimeout(hoverOpen);
+      clearTimeout(hoverClose);
+      const page = App.getCurrentPage();
+      const state = App.state;
+      hoverOpen = setTimeout(() => {
+        if (node.isConnected && node.matches(":hover") && App.state === state &&
+            App.getCurrentPage() === page && page?.annotations.includes(ann) && !App.state.drag) {
+          open(page, null, ann, node, { hover: true });
+        }
+      }, 120);
+    });
+    node.addEventListener("pointerleave", scheduleHoverClose);
+  };
 
   App.startCommentDraft = function startCommentDraft(page, point) {
     if (!ui || page !== App.getCurrentPage() || !point) return;
@@ -166,11 +247,17 @@
     open(page, null, ann, trigger);
   };
 
+  App.openCommentAtActivePage = function openCommentAtActivePage(id, trigger) {
+    const page = App.getCurrentPage();
+    const annotation = page?.annotations.find(a => a.id === id && a.type === "comment");
+    if (annotation) open(page, null, annotation, trigger);
+  };
+
   async function commit() {
     const current = active;
     const page = App.getCurrentPage();
     const text = ui.text.value.trim();
-    if (sending || !current?.editing || !text || current.state !== App.state || page?.id !== current.pageId || App.isAnnotationLocked?.(current.annotation)) return;
+    if (sending || ui.save.disabled || !current?.editing || !text || current.state !== App.state || page?.id !== current.pageId || App.isAnnotationLocked?.(current.annotation)) return;
     if (!current.draft && !page.annotations.includes(current.annotation)) return close(false, true);
     sending = true;
     try {
@@ -198,7 +285,14 @@
           Object.assign(ann, values);
           App.markPageDirty?.();
         }
-        open(page, null, ann, current.trigger);
+        w.edits.delete(ann.id);
+        ui.text.value = ann.contents;
+        ui.author.value = ann.author;
+        ui.color.value = ann.color;
+        setCommentStatus(ann);
+        updateSave();
+        ui.text.focus({ preventScroll: true });
+        updateList(true);
         App.setStatus?.("Commento aggiornato nel documento");
       }
       App.queueThumbRender?.(App.state.selectedPageIndex, 20);
@@ -312,7 +406,7 @@
         const key = App.getNativePdfCommentKey?.(annotation, nativeIndex);
         append(page, index, a.title || a.titleObj?.str || "Autore", a.contents || a.contentsObj?.str || "Commento PDF", "Commento nel PDF originale", () => {
           if (App.isMobileWorkspace?.()) App.openMobilePanel?.(null);
-          App.els.pdfNativeAnnotationsLayer?.querySelector(`[data-native-comment-id="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
+          App.els.pdfNativeAnnotationsLayer?.querySelector(`[data-native-comment-id="${CSS.escape(key)}"]`)?.click();
         });
       }
     });
@@ -340,7 +434,7 @@
     ui = {
       panel: byId("commentComposer"), form: byId("commentComposerForm"), text: App.els.commentText, author: App.els.commentAuthor, color: App.els.commentColor,
       title: byId("commentComposerTitle"), meta: byId("commentComposerMeta"), details: byId("commentDetails"),
-      read: byId("commentRead"), body: byId("commentReadBody"), readStatus: byId("commentReadStatus"), edit: byId("commentEdit"),
+      read: byId("commentRead"), body: byId("commentReadBody"), readStatus: byId("commentReadStatus"), formStatus: byId("commentFormStatus"),
       close: byId("commentClose"), cancel: byId("commentCancel"), save: byId("commentSave"),
       list: byId("commentWorkspaceList"), toggle: byId("commentWorkspaceToggle")
     };
@@ -348,14 +442,13 @@
     ui.toggle.addEventListener("click", () => { const w = workspace(); w.panel = !w.panel; App.updateInspectorVisibility?.(); });
     ui.close.addEventListener("click", () => close(true, true));
     ui.cancel.addEventListener("click", () => close(false, true));
-    ui.edit.addEventListener("click", () => {
-      if (active?.annotation) open(App.getCurrentPage(), null, active.annotation, active.trigger, true);
-    });
+    ui.panel.addEventListener("pointerenter", () => clearTimeout(hoverClose));
+    ui.panel.addEventListener("pointerleave", scheduleHoverClose);
     ui.form.addEventListener("submit", e => { e.preventDefault(); void commit(); });
     const onInput = () => {
-      if (active?.draft) Object.assign(active.draft, { text: ui.text.value, author: ui.author.value, color: ui.color.value });
-      ui.save.disabled = !ui.text.value.trim();
-      updateList(true);
+      recordChanges();
+      updateSave();
+      if (active?.draft) updateList(true);
     };
     for (const input of [ui.text, ui.author, ui.color]) input.addEventListener("input", onInput);
     ui.details.addEventListener("toggle", position);
@@ -364,7 +457,7 @@
       else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); void commit(); }
     });
     document.addEventListener("pointerdown", e => {
-      if (active && !ui.panel.contains(e.target) && !e.target.closest?.(".comment-draft-pin, .comment-list-entry, #settingsBtn, #settingsPanel, #settingsBackdrop")) close(true);
+      if (active && !ui.panel.contains(e.target) && !e.target.closest?.(".ann-comment, .comment-draft-pin, .comment-list-entry, #settingsBtn, #settingsPanel, #settingsBackdrop")) close(true);
     }, true);
     window.addEventListener("resize", position);
     window.visualViewport?.addEventListener("resize", position);

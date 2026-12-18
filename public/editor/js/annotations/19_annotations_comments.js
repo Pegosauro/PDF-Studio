@@ -22,7 +22,6 @@
     node.style.width = `${size}px`;
     node.style.height = `${size}px`;
     node.style.setProperty("--comment-color", color);
-    node.title = `${ann.author || "Autore"}: ${contents}`;
     node.setAttribute("role", "button");
     node.setAttribute("tabindex", "0");
     node.setAttribute("aria-label", `Commento di ${ann.author || "Autore"}: ${contents}`);
@@ -40,6 +39,7 @@
       App.openWorkspaceComment?.(ann, node);
     };
 
+    App.bindWorkspaceCommentHover?.(ann, node);
     node.addEventListener("dblclick", focusEditor);
     node.addEventListener("keydown", event => {
       if (event.key === "Enter" || event.key === " ") focusEditor(event);

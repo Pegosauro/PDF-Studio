@@ -134,6 +134,11 @@
       }
       if (current.kind === 'edit') finishEdit();
       if (current.moved || event.type === 'pointercancel') { lastTap = null; App.state.suppressNextStageClick = false; return; }
+      const comment = current.target.closest?.('.ann-comment');
+      if (comment?.isConnected && !App.mobile.multi) {
+        App.openCommentAtActivePage?.(comment.dataset.id, comment);
+        return;
+      }
       if (current.kind === 'pan') return;
       const target = document.elementFromPoint(event.clientX, event.clientY) || wrap;
       const hit = App.findAnnotationAtPoint?.(App.screenToPdfPoint(event), { includeText: true, includeLocked: false });
@@ -149,7 +154,8 @@
     document.addEventListener('pointercancel', end, { capture: true, passive: false });
     // Prevent compatibility mouse events from replaying a completed touch operation.
     for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) document.addEventListener(type, event => {
-      if (!App.isMobileWorkspace?.() || !event.isTrusted || Date.now() > suppressUntil) return;
+      if (!App.isMobileWorkspace?.() || !event.isTrusted || Date.now() > suppressUntil ||
+          event.target.closest?.('.native-pdf-link, .native-pdf-comment, .native-pdf-comment-popup')) return;
       if (wrap.contains(event.target) || event.target.closest('.thumb, .outline-row, .document-tab-wrap')) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     const reset = () => {
