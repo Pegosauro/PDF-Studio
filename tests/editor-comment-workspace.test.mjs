@@ -46,3 +46,17 @@ test("export records comment revisions only after a successful PDF save", async 
   assert.equal(await app.exportDocument({ format: "png", baseName: "test" }), true);
   assert.deepEqual(order, ["build", "images"]);
 });
+
+test("comment popovers open with the textarea, without a separate Edit control", async () => {
+  const [html, native, css] = await Promise.all([
+    readFile(new URL("../public/editor/index.html", import.meta.url), "utf8"),
+    readFile(new URL("../public/editor/js/pdf/05a_pdf_native_annotations.js", import.meta.url), "utf8"),
+    readFile(new URL("../public/editor/style.css", import.meta.url), "utf8")
+  ]);
+  assert.doesNotMatch(html, /id="commentEdit"/);
+  assert.match(html, /id="commentText"/);
+  assert.match(native, /form\.className = "native-pdf-comment-popup-form"/);
+  assert.doesNotMatch(native, /setEditing\(|<span>Modifica<\/span>/);
+  assert.match(css, /\.ann-comment svg,\s*\.native-pdf-comment svg\s*\{\s*width: 15px;\s*height: 15px;/);
+  assert.match(css, /\.ann-comment::after,\s*\.native-pdf-comment::after\s*\{[^}]*inset: -8px;/);
+});

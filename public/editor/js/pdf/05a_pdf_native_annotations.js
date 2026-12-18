@@ -6,6 +6,14 @@
 (function (App) {
   let nativeCommentOpenTimer = null;
   let nativeCommentCloseTimer = null;
+  let layoutNativeComment = null;
+  const draftEdits = new WeakMap();
+
+  App.getPendingNativeCommentEdit = function getPendingNativeCommentEdit(state = App.state) {
+    return [...(draftEdits.get(state)?.values() || [])].find(edit =>
+      state.pages.some(page => page.id === edit.pageId && !page.nativePdfCommentEdits?.[edit.key]?.deleted)
+    ) || null;
+  };
 
   App.bindNativePdfAnnotationsEvents = function bindNativePdfAnnotationsEvents() {
     if (App.state.nativePdfAnnotationsEventsBound) return;
@@ -20,6 +28,11 @@
     document.addEventListener("keydown", event => {
       if (event.key === "Escape") App.closeNativePdfCommentPopup?.({ restoreFocus: true });
     });
+    const layout = () => layoutNativeComment?.();
+    window.addEventListener("resize", layout);
+    window.visualViewport?.addEventListener("resize", layout);
+    window.visualViewport?.addEventListener("scroll", layout);
+    App.els.stageWrap?.addEventListener("scroll", layout, { passive: true });
   };
 
   App.clearNativePdfAnnotationsLayer = function clearNativePdfAnnotationsLayer() {
@@ -311,6 +324,7 @@
   App.closeNativePdfCommentPopup = function closeNativePdfCommentPopup(options = {}) {
     clearTimeout(nativeCommentOpenTimer);
     clearTimeout(nativeCommentCloseTimer);
+    layoutNativeComment = null;
     const popup = App.els?.pdfNativeAnnotationsLayer?.querySelector?.(".native-pdf-comment-popup");
     if (!popup) return;
     const triggerId = popup.dataset.triggerId;
@@ -324,7 +338,7 @@
     clearTimeout(nativeCommentCloseTimer);
     nativeCommentCloseTimer = setTimeout(() => {
       const popup = App.els?.pdfNativeAnnotationsLayer?.querySelector?.(".native-pdf-comment-popup");
-      if (!popup || popup.dataset.pinned === "1" || popup.classList.contains("is-editing")) return;
+      if (!popup || popup.dataset.pinned === "1" || popup.dataset.dirty === "1") return;
       const active = document.activeElement;
       if (popup.contains(active)) return;
       App.closeNativePdfCommentPopup?.();
@@ -347,14 +361,21 @@
     const current = layer.querySelector(".native-pdf-comment-popup");
     if (current?.dataset.triggerId === triggerId) {
       if (options.pinned) current.dataset.pinned = "1";
+      if (options.focus) current.querySelector("textarea")?.focus({ preventScroll: true });
       return current;
     }
+    if (current && !options.pinned && (current.dataset.dirty === "1" || current.contains(document.activeElement))) return;
     App.closeNativePdfCommentPopup?.();
 
     const effective = App.getEffectiveNativePdfComment(pageInfo, annotation, index);
     const popup = document.createElement("section");
     const author = effective.title || "Autore";
-    const contents = effective.contents || "Commento senza testo";
+    const contents = effective.contents || "";
+    const state = App.state;
+    const draftId = JSON.stringify([pageInfo.id, triggerId]);
+    if (!draftEdits.has(state)) draftEdits.set(state, new Map());
+    const drafts = draftEdits.get(state);
+    const draft = drafts.get(draftId);
     const width = 286;
     const layerWidth = layer.clientWidth || App.els.stage?.clientWidth || width;
     const preferredLeft = box.left + box.width + 10;
@@ -387,40 +408,32 @@
     });
     head.append(heading, close);
 
-    const content = document.createElement("div");
-    content.className = "native-pdf-comment-popup-content";
-    const meta = document.createElement("span");
-    meta.className = "native-pdf-comment-popup-author";
-    meta.textContent = author;
-    const body = document.createElement("p");
-    body.textContent = contents;
-    content.append(meta, body);
-
     const form = document.createElement("div");
-    form.className = "native-pdf-comment-popup-form hidden";
+    form.className = "native-pdf-comment-popup-form";
     const authorLabel = document.createElement("label");
     authorLabel.textContent = "Autore";
     const authorInput = document.createElement("input");
     authorInput.type = "text";
     authorInput.maxLength = 120;
-    authorInput.value = author;
+    authorInput.value = draft?.author ?? author;
     authorLabel.append(authorInput);
     const textLabel = document.createElement("label");
     textLabel.textContent = "Commento";
     const textarea = document.createElement("textarea");
     textarea.maxLength = 4000;
-    textarea.rows = 5;
-    textarea.value = contents;
+    textarea.rows = 3;
+    textarea.value = draft?.contents ?? contents;
+    textarea.placeholder = "Scrivi il commento…";
     textLabel.append(textarea);
-    form.append(authorLabel, textLabel);
+    const details = document.createElement("details");
+    const detailsLabel = document.createElement("summary");
+    detailsLabel.textContent = "Autore";
+    details.append(detailsLabel, authorLabel);
+    details.addEventListener("toggle", () => layoutNativeComment?.());
+    form.append(textLabel, details);
 
     const actions = document.createElement("div");
     actions.className = "native-pdf-comment-popup-actions";
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "native-pdf-comment-popup-action";
-    edit.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.3-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20Zm10-12 3 3"/></svg><span>Modifica</span>';
-    edit.setAttribute("aria-label", "Modifica commento PDF");
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "native-pdf-comment-popup-action danger";
@@ -428,55 +441,46 @@
     remove.setAttribute("aria-label", "Rimuovi commento PDF");
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.className = "native-pdf-comment-popup-action secondary hidden";
+    cancel.className = "native-pdf-comment-popup-action secondary";
     cancel.textContent = "Annulla";
     const save = document.createElement("button");
     save.type = "button";
-    save.className = "native-pdf-comment-popup-action primary hidden";
-    save.textContent = "Salva";
-    actions.append(edit, remove, cancel, save);
-
-    const setEditing = editing => {
-      popup.classList.toggle("is-editing", editing);
-      popup.dataset.pinned = editing ? "1" : popup.dataset.pinned;
-      content.classList.toggle("hidden", editing);
-      form.classList.toggle("hidden", !editing);
-      edit.classList.toggle("hidden", editing);
-      remove.classList.toggle("hidden", editing);
-      cancel.classList.toggle("hidden", !editing);
-      save.classList.toggle("hidden", !editing);
-      if (editing) {
-        textarea.focus();
-        textarea.select();
-      }
+    save.className = "native-pdf-comment-popup-action primary";
+    save.textContent = "Salva commento";
+    actions.append(remove, cancel, save);
+    let initialAuthor = author;
+    let initialContents = contents;
+    const updateDraft = () => {
+      const next = { key: triggerId, pageId: pageInfo.id, author: authorInput.value, contents: textarea.value };
+      const dirty = next.author.trim() !== initialAuthor || next.contents.trim() !== initialContents;
+      if (dirty) drafts.set(draftId, next);
+      else drafts.delete(draftId);
+      popup.dataset.dirty = dirty ? "1" : "0";
+      save.disabled = !dirty || !next.contents.trim();
     };
 
-    edit.addEventListener("click", event => {
-      event.stopPropagation();
-      setEditing(true);
-    });
+    authorInput.addEventListener("input", updateDraft);
+    textarea.addEventListener("input", updateDraft);
+    updateDraft();
     cancel.addEventListener("click", event => {
       event.stopPropagation();
-      authorInput.value = meta.textContent;
-      textarea.value = body.textContent;
-      setEditing(false);
-      edit.focus();
+      drafts.delete(draftId);
+      App.closeNativePdfCommentPopup?.();
+      trigger.focus({ preventScroll: true });
     });
     save.addEventListener("click", event => {
       event.stopPropagation();
+      if (save.disabled || App.state !== state || App.getCurrentPage?.() !== pageInfo) return;
       const nextAuthor = authorInput.value.trim() || "Autore";
-      const nextContents = textarea.value.trim() || "Commento senza testo";
+      const nextContents = textarea.value.trim();
       App.commitNativePdfCommentEdit?.(pageInfo, annotation, index, {
-        author: nextAuthor,
-        contents: nextContents,
-        deleted: false
+        author: nextAuthor, contents: nextContents, deleted: false
       }, "modifica commento PDF esistente");
-      meta.textContent = nextAuthor;
-      body.textContent = nextContents;
-      trigger.title = `${nextAuthor}: ${nextContents}`;
+      initialAuthor = authorInput.value = nextAuthor;
+      initialContents = textarea.value = nextContents;
       trigger.setAttribute("aria-label", `Commento di ${nextAuthor}: ${nextContents}. Trascina per spostare.`);
-      setEditing(false);
-      edit.focus();
+      updateDraft();
+      textarea.focus({ preventScroll: true });
       App.showToast?.("Commento PDF aggiornato", "info");
     });
     remove.addEventListener("click", async event => {
@@ -489,6 +493,7 @@
         danger: true
       });
       if (!confirmed) return;
+      drafts.delete(draftId);
       App.commitNativePdfCommentEdit?.(pageInfo, annotation, index, { deleted: true }, "rimozione commento PDF esistente");
       App.closeNativePdfCommentPopup?.();
       trigger.remove();
@@ -496,7 +501,7 @@
       App.showToast?.("Commento PDF rimosso", "info");
     });
 
-    popup.append(head, content, form, actions);
+    popup.append(head, form, actions);
     popup.addEventListener("pointerenter", () => clearTimeout(nativeCommentCloseTimer));
     popup.addEventListener("pointerleave", () => App.scheduleNativePdfCommentPopupClose?.(260));
     popup.addEventListener("pointerdown", event => event.stopPropagation());
@@ -504,11 +509,30 @@
     popup.addEventListener("keydown", event => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopPropagation();
         App.closeNativePdfCommentPopup?.({ restoreFocus: true });
+      } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        event.stopPropagation();
+        save.click();
       }
     });
     layer.appendChild(popup);
-    if (options.focus) edit.focus();
+    layoutNativeComment = () => {
+      if (!popup.isConnected || !App.isMobileWorkspace?.()) return;
+      const vp = window.visualViewport;
+      const stage = layer.getBoundingClientRect();
+      const bounds = App.els.stageWrap?.getBoundingClientRect();
+      const vpTop = vp?.offsetTop || 0;
+      const vpBottom = vpTop + (vp?.height || window.innerHeight);
+      const topEdge = Math.max(vpTop, bounds?.top ?? vpTop) + 8;
+      const bottomEdge = Math.min(vpBottom, bounds?.bottom ?? vpBottom) - 8;
+      popup.style.maxHeight = `${Math.max(112, bottomEdge - topEdge)}px`;
+      const y = Math.max(topEdge, Math.min(stage.top + box.top, bottomEdge - popup.offsetHeight));
+      popup.style.top = `${y - stage.top}px`;
+    };
+    layoutNativeComment();
+    if (options.focus) textarea.focus({ preventScroll: true });
     return popup;
   };
 
@@ -525,13 +549,14 @@
     node.style.top = `${box.top}px`;
     node.style.width = `${Math.max(28, box.width)}px`;
     node.style.height = `${Math.max(28, box.height)}px`;
-    node.title = `${author}: ${contents}`;
     node.setAttribute("aria-label", `Commento di ${author}: ${contents}. Trascina per spostare.`);
     node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="note-fill" d="M5.2 3.5h10.7l3 3v12.1a1.9 1.9 0 0 1-1.9 1.9H5.2a1.9 1.9 0 0 1-1.9-1.9V5.4a1.9 1.9 0 0 1 1.9-1.9Z"/><path d="M15.8 3.8v3.4h3.4M7.2 10h8.4M7.2 13.5h8.4M7.2 17h5.4"/></svg>';
-    node.addEventListener("pointerenter", () => {
+    node.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "mouse" || event.buttons) return;
       clearTimeout(nativeCommentCloseTimer);
       clearTimeout(nativeCommentOpenTimer);
       nativeCommentOpenTimer = setTimeout(() => {
+        if (!node.isConnected || !node.matches(":hover")) return;
         App.openNativePdfCommentPopup?.(annotation, node, {
           left: parseFloat(node.style.left) || box.left,
           top: parseFloat(node.style.top) || box.top,
@@ -540,11 +565,17 @@
         }, pageInfo, index);
       }, 180);
     });
-    node.addEventListener("pointerleave", () => App.scheduleNativePdfCommentPopupClose?.(260));
-    node.addEventListener("focus", () => {
-      App.openNativePdfCommentPopup?.(annotation, node, box, pageInfo, index, { pinned: true });
+    node.addEventListener("pointerleave", () => {
+      clearTimeout(nativeCommentOpenTimer);
+      App.scheduleNativePdfCommentPopupClose?.(350);
     });
     node.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        event.stopPropagation();
+        node.click();
+        return;
+      }
       const directions = {
         ArrowLeft: [-1, 0],
         ArrowRight: [1, 0],
@@ -619,7 +650,10 @@
         node.removeEventListener("pointercancel", finish);
         node.releasePointerCapture?.(event.pointerId);
         node.classList.remove("is-dragging");
-        if (!moved) return;
+        if (!moved) {
+          if (finishEvent.type === "pointerup" && ["touch", "pen"].includes(finishEvent.pointerType)) node.click();
+          return;
+        }
         const dx = (parseFloat(node.style.left) || 0) - startLeft;
         const dy = (parseFloat(node.style.top) || 0) - startTop;
         const origin = viewport.convertToPdfPoint(0, 0);

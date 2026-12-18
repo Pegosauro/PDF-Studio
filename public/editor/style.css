@@ -8346,8 +8346,8 @@ body.window-controls-overlay-visible .topbar-tools {
 
 .ann-comment svg,
 .native-pdf-comment svg {
-  width: 100%;
-  height: 100%;
+  width: 15px;
+  height: 15px;
   overflow: visible;
   fill: none;
   stroke: #705b00;
@@ -8370,10 +8370,19 @@ body.window-controls-overlay-visible .topbar-tools {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.26));
 }
 
-.ann-comment.selected {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+.ann-comment.selected:not(:focus-visible) {
+  outline: none;
+}
+
+.ann-comment.selected svg {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
   border-radius: 3px;
+}
+
+#commentFormStatus {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .stage[data-tool="comment"],
@@ -8521,6 +8530,7 @@ body.window-controls-overlay-visible .topbar-tools {
 
 .native-pdf-comment-popup-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -9600,7 +9610,10 @@ html[data-theme="dark"] .color-palette-swatch { border-color: #ffffff40; }
 }
 #exportCommentSummary { margin: 0; }
 @media (max-width: 767px) {
-  #commentComposerForm textarea { font-size: 16px; }
+  #commentComposerForm textarea,
+  .native-pdf-comment-popup input,
+  .native-pdf-comment-popup textarea { font-size: 16px; }
+  .native-pdf-comment-popup-actions { position: sticky; bottom: 0; background: inherit; }
   #commentComposer .btn { min-height: 40px; }
   #overlay .comment-draft-pin { min-width: 38px; min-height: 38px; }
 }
