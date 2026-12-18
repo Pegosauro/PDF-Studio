@@ -47,6 +47,36 @@
   App.hasOpenCommentComposer = () => !!active;
   App.closeCommentWorkspace = () => close(true);
 
+  App.findCommentBlockingReload = function findCommentBlockingReload() {
+    if (active?.editing && !active.draft) {
+      const a = active.annotation;
+      if (ui.text.value.trim() !== (a.contents || "") ||
+          ui.author.value.trim() !== (a.author || "") ||
+          ui.color.value !== a.color) return { editing: true };
+    }
+    const docs = App.getOpenDocuments?.() || [];
+    const current = docs.find(doc => doc.state === App.state);
+    for (const doc of [{ id: current?.id, state: App.state }, ...docs.filter(doc => doc !== current)]) {
+      const w = local.get(doc.state);
+      const draft = [...(w?.drafts.values() || [])].find(d => d.text.trim() && doc.state.pages.some(p => p.id === d.pageId));
+      if (draft) return { state: doc.state, id: doc.id, draft };
+    }
+    return null;
+  };
+
+  App.resumeCommentBeforeReload = async function resumeCommentBeforeReload() {
+    const pending = App.findCommentBlockingReload();
+    if (!pending) return;
+    App.closeSettingsPanel?.();
+    if (pending.editing) { ui.text.focus(); return; }
+    if (App.state !== pending.state && !await App.activateDocumentSession?.(pending.id)) return;
+    const index = App.state.pages.findIndex(p => p.id === pending.draft.pageId);
+    if (index < 0) return;
+    if (App.state.selectedPageIndex !== index) await App.selectPage(index);
+    const page = App.getCurrentPage();
+    if (page?.id === pending.draft.pageId) open(page, pending.draft, null, ui.toggle);
+  };
+
   function close(keep = true, focus = false) {
     if (!active) return;
     const current = active;
@@ -334,7 +364,7 @@
       else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); void commit(); }
     });
     document.addEventListener("pointerdown", e => {
-      if (active && !ui.panel.contains(e.target) && !e.target.closest?.(".comment-draft-pin, .comment-list-entry")) close(true);
+      if (active && !ui.panel.contains(e.target) && !e.target.closest?.(".comment-draft-pin, .comment-list-entry, #settingsBtn, #settingsPanel, #settingsBackdrop")) close(true);
     }, true);
     window.addEventListener("resize", position);
     window.visualViewport?.addEventListener("resize", position);

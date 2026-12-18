@@ -312,6 +312,7 @@
   };
 
   App.closeSettingsPanel = function closeSettingsPanel() {
+    if (App.isAppReloadBusy?.()) return;
     if (App.els.settingsPanel?.classList.contains("hidden")) return;
     App.els.settingsPanel?.classList.add("hidden");
     const backdrop = document.getElementById("settingsBackdrop");

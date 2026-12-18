@@ -70,6 +70,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     App.updateShapeStyleControlState?.();
     App.runStartupChecks();
     App.runMaintenanceChecks?.();
+    try {
+      await App.restoreWorkspaceAfterReload?.();
+      App.finishAppReload?.();
+    } catch (error) {
+      App.logDiagnosticError?.("Ripristino dopo ricarica", error);
+      App.showToast?.("Impossibile riaprire tutti i documenti. La copia temporanea non è stata eliminata.", "error");
+    }
     App.checkLocalBackupOnStartup?.();
   } catch (error) {
     console.error("Errore inizializzazione PDF Studio", error);

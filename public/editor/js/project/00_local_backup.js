@@ -9,6 +9,7 @@
   const STORE_NAME = "backups";
   const BACKUP_KEY = "current";
   const WORKSPACE_KEY = "workspace";
+  const RELOAD_SESSION = "pdfStudio.reloadWorkspace";
 
   App.localBackup = {
     timer: null,
@@ -457,6 +458,58 @@
       }
     } catch (error) {
       App.logDiagnosticError?.("Errore eliminazione backup locale", error);
+    }
+  };
+
+  // A one-shot, tab-scoped handoff, separate from autosaves and their pruning.
+  App.snapshotWorkspaceForReload = async function snapshotWorkspaceForReload() {
+    if (sessionStorage.getItem(RELOAD_SESSION)) throw new Error("Ripristino precedente ancora in corso");
+    App.activeTextEdit?.flush?.();
+    App.captureActiveDocumentUiState?.();
+    const documents = App.getOpenDocuments().filter(doc => doc.state.pages?.length);
+    if (!documents.length) return;
+    const id = `reload:${App.uid()}`;
+    const records = documents.map(doc => ({
+      ...App.serializeLocalBackup(doc, doc.state, { binarySources: true }),
+      scroll: { ...doc.scroll }
+    }));
+    if (records.some(record => record.pages.some(page => !page.blank && !page.imagePage && !page.sourceId))) {
+      throw new Error("Dati del PDF incompleti");
+    }
+    await App.writeBackupRecord({ id, recordKind: "reload", records, activeId: App.documents.activeId });
+    try {
+      sessionStorage.setItem(RELOAD_SESSION, id);
+    } catch (error) {
+      await App.deleteBackupRecord(id).catch(() => {});
+      throw error;
+    }
+  };
+
+  App.restoreWorkspaceAfterReload = async function restoreWorkspaceAfterReload() {
+    const id = sessionStorage.getItem(RELOAD_SESSION);
+    if (!id) return;
+    const snapshot = await App.readBackupRecord(id);
+    if (snapshot?.recordKind !== "reload" || !snapshot.records?.length) throw new Error("Copia temporanea non disponibile");
+
+    // Validate the entire handoff before creating tabs.
+    const decoded = snapshot.records.map(record => {
+      const state = App.deserializeLocalBackup(record);
+      if (!state?.pages.length || state.pages.length !== record.pages.length) throw new Error("PDF non ripristinabile");
+      return { record, state };
+    });
+    const restored = [];
+    for (const { record, state } of decoded) {
+      restored.push(await App.createDocumentSession({
+        id: record.documentId, name: record.documentName, kind: record.documentKind,
+        state, createdAt: record.createdAt, scroll: record.scroll, activate: false
+      }));
+    }
+    const active = restored.find(doc => doc.id === snapshot.activeId) || restored.at(-1);
+    if (!await App.activateDocumentSession(active.id, { force: true, savePrevious: false })) throw new Error("Scheda non riapribile");
+    sessionStorage.removeItem(RELOAD_SESSION);
+    await App.deleteBackupRecord(id).catch(error => App.logDiagnosticError?.("Pulizia copia temporanea", error));
+    for (const doc of restored) {
+      if (doc.state.unsavedChanges) App.saveDocumentBackup?.(doc, { silent: true, reason: "ricarica app" });
     }
   };
 

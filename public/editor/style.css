@@ -6781,6 +6781,10 @@ body.window-controls-overlay-visible .topbar {
   padding: 0 17px 16px;
 }
 
+.settings-update-actions {
+  flex-wrap: wrap;
+}
+
 .settings-card-head-buttons {
   display: flex;
   align-items: center;
