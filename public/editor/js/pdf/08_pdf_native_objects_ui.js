@@ -76,7 +76,7 @@
   }
 
   function getNativePdfObjectLookup(pageInfo) {
-    if (!pageInfo) return new Map();
+    if (!pageInfo || App.isNativePdfProtected?.(pageInfo)) return new Map();
     const source = Array.isArray(pageInfo.nativePdfObjects) ? pageInfo.nativePdfObjects : [];
     const cached = pageInfo.nativePdfObjectLookup;
     if (cached?.source === source && cached.length === source.length) return cached.byId;
@@ -282,12 +282,28 @@
     return merged;
   }
 
+  App.updateNativePdfToolAvailability = function updateNativePdfToolAvailability() {
+    const blocked = !!App.isNativePdfProtected?.(App.getCurrentPage?.());
+    if (blocked && App.state.tool === "pdf-object") App.setTool?.("select");
+    if (typeof document === "undefined") return;
+    const button = document.querySelector?.('button[data-tool="pdf-object"]');
+    if (!button) return;
+    button.disabled = blocked;
+    button.title = blocked ? "Rilevamento disattivato su PDF protetto" : "Modifica oggetti originali del PDF";
+    button.dataset.tooltip = blocked ? button.title : "Oggetti PDF";
+    button.setAttribute("aria-label", blocked ? button.title : "Oggetti PDF");
+  };
+
   App.prepareNativePdfObjectsForPage = async function prepareNativePdfObjectsForPage(pageInfo, options = {}) {
     if (!pageInfo || pageInfo.blank || !pageInfo.sourceBytes) {
       if (!options.silent) App.showToast?.("Questa pagina non contiene oggetti PDF originali.", "warning");
       return false;
     }
 
+    if (App.isNativePdfProtected?.(pageInfo) || await App.ensureNativePdfProtection?.(pageInfo)) {
+      if (App.getCurrentPage?.() === pageInfo) App.updateNativePdfToolAvailability();
+      throw App.nativePdfProtectionError();
+    }
     const requiredAnalysisVersion = Number(App.NATIVE_PDF_OBJECT_ANALYSIS_VERSION || 1);
     const currentAnalysisVersion = Number(pageInfo.nativePdfObjectsAnalysisVersion || 0);
     if (!pageInfo.nativePdfObjectsAnalyzed || currentAnalysisVersion < requiredAnalysisVersion) {
@@ -335,6 +351,7 @@
 
     try {
       const hasObjects = await App.prepareNativePdfObjectsForPage(pageInfo);
+      if (App.getCurrentPage?.() !== pageInfo) return false;
       if (!hasObjects) {
         const detail = pageInfo.nativePdfObjectWarnings?.[0]
           ? ` ${pageInfo.nativePdfObjectWarnings[0]}`
@@ -355,6 +372,10 @@
         : "Usa Maiusc+clic o trascina un riquadro per selezionare più oggetti.", "info");
       return true;
     } catch (error) {
+      if (error?.code === "ENCRYPTED_NATIVE_EDIT_UNSUPPORTED") {
+        App.showToast?.(error.message, "warning");
+        return false;
+      }
       App.logDiagnosticError?.("Errore analisi oggetti PDF originali", error);
       await App.showCustomAlert?.(error?.message || "Questo PDF non consente una modifica sicura dei content stream.", {
         title: "Oggetti PDF non disponibili",
@@ -716,7 +737,7 @@
   };
 
   App.scheduleNativePdfObjectSpatialIndexBuild = function scheduleNativePdfObjectSpatialIndexBuild(pageInfo = App.getCurrentPage?.()) {
-    if (!pageInfo?.nativePdfObjectsAnalyzed || !pageInfo.nativePdfViewportTransform) return null;
+    if (App.isNativePdfProtected?.(pageInfo) || !pageInfo?.nativePdfObjectsAnalyzed || !pageInfo.nativePdfViewportTransform) return null;
     return App.buildNativePdfObjectSpatialIndex?.(pageInfo)?.then(index => {
       if (index && App.getCurrentPage?.() === pageInfo && App.state.tool === "pdf-object") App.queueRenderOverlay?.();
       return index;
@@ -1611,7 +1632,8 @@
         ? App.captureNativePdfObjectDisintegration?.(objects, pageInfo)
         : null;
 
-      App.pushHistory?.(count > 1 ? "eliminazione oggetti PDF originali" : "eliminazione oggetto PDF originale");
+      if (App.getCurrentPage?.() !== pageInfo || App.isNativePdfProtected?.(pageInfo)) return false;
+      App.pushHistory?.(count > 1 ? "eliminazione oggetti PDF originali" : "eliminazione oggetto PDF originale", { pageOnly: true });
       App.cancelPendingNativePdfObjectRender?.();
       objects.forEach(object => { object.deleted = true; });
       App.clearNativePdfObjectSelection?.(false);
@@ -1621,6 +1643,7 @@
       App.updateNativePdfDeleteProgress?.("Preparazione pagina in background", 2);
       if (!useDisintegration) await App.yieldNativePdfDeleteUi?.();
       await App.renderCurrentPage?.({ preserveCanvas: true });
+      if (App.getCurrentPage?.() !== pageInfo) return true;
       App.playNativePdfObjectDisintegration?.(disintegration, pageInfo);
       App.queueThumbRender?.(App.state.selectedPageIndex, 30);
       App.setStatus?.(count > 1
@@ -2067,7 +2090,7 @@
   App.renderNativePdfObjectControls = function renderNativePdfObjectControls(visible = App.getVisibleRect?.()) {
     if (App.state.tool !== "pdf-object") return;
     const pageInfo = App.getCurrentPage?.();
-    if (!pageInfo?.nativePdfObjectsAnalyzed || !pageInfo.nativePdfViewportTransform || !visible) return;
+    if (App.isNativePdfProtected?.(pageInfo) || !pageInfo?.nativePdfObjectsAnalyzed || !pageInfo.nativePdfViewportTransform || !visible) return;
 
     const selectedIds = new Set(App.getSelectedNativePdfObjectIds?.(pageInfo) || []);
     const marqueeIds = new Set(App.getNativePdfObjectMarqueeCandidateIds?.() || []);

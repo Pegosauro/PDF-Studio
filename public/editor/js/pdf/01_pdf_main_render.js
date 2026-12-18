@@ -21,6 +21,7 @@
     App.updateZoomControls();
 
     if (!hasPages) {
+      App.updateNativePdfToolAvailability?.();
       App.els.overlay.innerHTML = "";
       App.clearPdfTextLayer?.();
       App.clearNativePdfAnnotationsLayer?.();
@@ -40,7 +41,6 @@
     if (!pageInfo) return;
 
     const token = ++state.renderToken;
-
     if (state.renderTask) {
       try { state.renderTask.cancel(); } catch {}
       state.renderTask = null;
@@ -80,6 +80,11 @@
     ctx.clearRect(0, 0, renderCanvas.width, renderCanvas.height);
 
     try {
+      if (pageInfo.sourceBytes && App.ensureNativePdfProtection) {
+        await App.ensureNativePdfProtection(pageInfo);
+        if (App.state !== state || token !== state.renderToken) return;
+      }
+      App.updateNativePdfToolAvailability?.();
       if (pageInfo.blank) {
         await App.waitForPageCanvasImages?.(pageInfo);
         if (App.state !== state || token !== state.renderToken) return;

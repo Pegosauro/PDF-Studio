@@ -301,6 +301,7 @@
   App.getSelectablePdfTextContent = async function getSelectablePdfTextContent(pageInfo, page) {
     const original = await page.getTextContent();
     if (!pageInfo?.sourceBytes || pageInfo.blank || original.items.some(item => item.str?.trim())) return original;
+    if (await App.ensureNativePdfProtection?.(pageInfo)) return original;
     const signature = App.getNativePdfEditSignature(pageInfo);
     let entry = overlays.get(pageInfo);
     if (!entry || entry.bytes !== pageInfo.sourceBytes || entry.index !== pageInfo.sourcePageIndex ||

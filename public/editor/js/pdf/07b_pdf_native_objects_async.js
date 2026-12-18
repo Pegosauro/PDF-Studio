@@ -93,6 +93,7 @@
   }
 
   async function requestWithCachedSource(type, pageInfo, payload = {}) {
+    if (App.isNativePdfProtected?.(pageInfo)) throw App.nativePdfProtectionError();
     const sourceKey = getSourceKey(pageInfo);
     const send = async includeSource => {
       const message = {
@@ -132,7 +133,10 @@
     return result || { objects: [], warnings: [], truncated: false, totalDetected: 0 };
   };
 
-  App.buildNativePdfRenderBytesResponsive = async function buildNativePdfRenderBytesResponsive(pageInfo) {
+  App.buildNativePdfRenderBytesResponsive = pageInfo => requestEditBytes("render", pageInfo);
+  App.buildNativePdfPreviewDeltaResponsive = pageInfo => requestEditBytes("preview", pageInfo);
+
+  async function requestEditBytes(type, pageInfo) {
     if (!pageInfo?.sourceBytes || pageInfo.blank) {
       throw new Error("Questa pagina non contiene un PDF originale modificabile.");
     }
@@ -145,7 +149,9 @@
         deleted: !!object.deleted,
         originalOperator: object.originalOperator,
         joinedStreams: object.joinedStreams,
-        vectorParts: object.vectorParts,
+        // Polylines and recognition masks are not needed to edit a stream.
+        vectorParts: object.vectorParts?.map(({rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator}) =>
+          ({rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator})),
         strokePart: object.strokePart,
         textSpan: object.textSpan,
         streamIndex: object.streamIndex,
@@ -157,9 +163,9 @@
         transformPdf: App.getNativePdfObjectTransform?.(object) || [1, 0, 0, 1, 0, 0]
       }));
 
-    const result = await requestWithCachedSource("render", pageInfo, { nativeObjects });
+    const result = await requestWithCachedSource(type, pageInfo, { nativeObjects });
     return result instanceof ArrayBuffer ? new Uint8Array(result) : new Uint8Array(result || 0);
-  };
+  }
 
   App.releaseNativePdfWorkerSources = function releaseNativePdfWorkerSources(pages = []) {
     const sourceKeys = [...new Set((pages || []).map(getSourceKey).filter(Boolean))];

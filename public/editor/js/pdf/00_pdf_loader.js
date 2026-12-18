@@ -48,6 +48,7 @@
         const bytes = new Uint8Array(await file.arrayBuffer());
         const sourceId = App.uid();
         const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+        await App.checkNativePdfProtection?.(bytes, pdf);
         // Share the already parsed document with the main view and thumbnails.
         App.pdfCache?.set(sourceId, Promise.resolve(pdf));
 

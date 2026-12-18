@@ -20,6 +20,7 @@
   };
 
   App.setTool = function setTool(tool) {
+    if (tool === "pdf-object" && App.isNativePdfProtected?.(App.getCurrentPage?.())) tool = "select";
     if (tool && tool !== "select") {
       App.state.lastUsedTool = tool;
     }

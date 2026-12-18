@@ -12,6 +12,22 @@ self.PDFStudio.libs = self.PDFLib;
 importScripts("07_pdf_native_objects_engine.js");
 
 const sourceCache = new Map();
+// Analysis and incremental previews only read the source. Keep at most one
+// parsed document, and never hand it to the mutating full-document writer.
+let activeSource = null;
+function loadSource(bytes, writable) {
+  if (!writable && activeSource?.bytes === bytes) return activeSource.pending;
+  const pending = self.PDFLib.PDFDocument.load(bytes, {
+    ignoreEncryption: true, updateMetadata: false, parseSpeed: 500
+  });
+  if (!writable) {
+    activeSource = {bytes, pending};
+    pending.catch(() => {
+      if (activeSource?.pending === pending) activeSource = null;
+    });
+  }
+  return pending;
+}
 
 function getSourceBytes(data) {
   const sourceKey = String(data?.sourceKey || "");
@@ -31,7 +47,11 @@ function getSourceBytes(data) {
 self.addEventListener("message", async event => {
   const type = event.data?.type || "analyze";
   if (type === "release") {
-    for (const sourceKey of event.data?.sourceKeys || []) sourceCache.delete(String(sourceKey));
+    for (const sourceKey of event.data?.sourceKeys || []) {
+      const key = String(sourceKey);
+      if (activeSource?.bytes === sourceCache.get(key)) activeSource = null;
+      sourceCache.delete(key);
+    }
     return;
   }
 
@@ -39,15 +59,13 @@ self.addEventListener("message", async event => {
   try {
     const bytes = getSourceBytes(event.data);
     const pageIndex = Math.max(0, Number(event.data?.pageIndex) || 0);
-    const doc = await self.PDFLib.PDFDocument.load(bytes, {
-      ignoreEncryption: true,
-      updateMetadata: false,
-      parseSpeed: 500
-    });
-    if (doc.isEncrypted) {
-      const error = new Error("Le modifiche dirette agli oggetti non sono disponibili per i PDF protetti.");
-      error.code = "ENCRYPTED_NATIVE_EDIT_UNSUPPORTED";
-      throw error;
+    const doc = await loadSource(bytes, type === "render");
+    self.PDFStudio.assertNativePdfUnprotected(doc);
+
+    if (type === "preview") {
+      const delta = self.PDFStudio.buildNativePreviewDelta(doc, bytes, pageIndex, event.data.nativeObjects);
+      self.postMessage({ requestId, type, result:delta.buffer }, [delta.buffer]);
+      return;
     }
 
     if (type === "render") {

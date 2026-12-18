@@ -1583,7 +1583,18 @@
     return metadata;
   }
 
+  App.nativePdfProtectionError = function nativePdfProtectionError() {
+    const error = new Error("Il rilevamento degli oggetti è disattivato sui PDF protetti.");
+    error.code = "ENCRYPTED_NATIVE_EDIT_UNSUPPORTED";
+    return error;
+  };
+
+  App.assertNativePdfUnprotected = function assertNativePdfUnprotected(doc) {
+    if (doc?.isEncrypted || doc?.context?.trailerInfo?.Encrypt) throw App.nativePdfProtectionError();
+  };
+
   App.inspectNativePdfPageInDocument = function inspectNativePdfPageInDocument(doc, pageIndex = 0) {
+    App.assertNativePdfUnprotected(doc);
     const libs = App.libs;
     const page = doc.getPage(pageIndex);
     if (!page) throw new Error("Pagina PDF non disponibile.");
@@ -1637,16 +1648,12 @@
 
   App.inspectNativePdfPage = async function inspectNativePdfPage(pageInfo) {
     if (!pageInfo?.sourceBytes || pageInfo.blank) throw new Error("Questa pagina non contiene un PDF originale modificabile.");
+    if (App.isNativePdfProtected?.(pageInfo)) throw App.nativePdfProtectionError();
     const doc = await App.libs.PDFDocument.load(pageInfo.sourceBytes, {
       ignoreEncryption: true,
       updateMetadata: false,
       parseSpeed: 500
     });
-    if (doc.isEncrypted) {
-      const error = new Error("Gli oggetti interni di un PDF protetto non sono modificabili direttamente; usa annotazioni e strumenti sovrapposti.");
-      error.code = "ENCRYPTED_NATIVE_EDIT_UNSUPPORTED";
-      throw error;
-    }
     return App.inspectNativePdfPageInDocument(doc, pageInfo.sourcePageIndex || 0);
   };
 
@@ -1747,6 +1754,7 @@
 
   App.applyNativePdfObjectsToDocument = function applyNativePdfObjectsToDocument(doc, pageIndex, nativeObjects = []) {
     const libs = App.libs;
+    App.assertNativePdfUnprotected(doc);
     const edits = (nativeObjects || []).filter(object => object?.deleted || App.isNativePdfObjectTransformed(object));
     if (!edits.length) return false;
 
@@ -1846,6 +1854,74 @@
     return `${sourceKey}|native|${pageInfo.id}|${App.getNativePdfEditSignature(pageInfo)}`;
   };
 
+  // Preview only. Append a fresh page dictionary and the edited streams to the
+  // original byte range. Keep all original references (fonts, layers, links,
+  // annotation IDs, page numbers). Never use incremental bytes for export.
+  App.buildNativePreviewDelta = function buildNativePreviewDelta(doc, bytes, pageIndex, edits) {
+    const libs = window.PDFLib || App.libs;
+    App.assertNativePdfUnprotected(doc);
+    const tail = pdfBytesToString(bytes.subarray(Math.max(0, bytes.length - 65536)));
+    const previous = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(tail);
+    const { Root, Info, ID } = doc.context.trailerInfo;
+    if (!previous || !Number(previous[1]) || Number(previous[1]) >= bytes.length ||
+        !(Root instanceof libs.PDFRef)) throw new Error("Indice PDF non compatibile con l’anteprima incrementale.");
+
+    // pdf-lib drops xref streams and free entries from its object map. The
+    // latest trailer's Size reserves those numbers too, including in PDFs
+    // containing earlier incremental updates.
+    const prev = Number(previous[1]);
+    const header = pdfBytesToString(bytes.subarray(prev, prev + 65536));
+    const trailer = header.startsWith("xref") ? tail.slice(tail.lastIndexOf("trailer")) : header.split("stream", 1)[0];
+    const size = Number(/\/Size\s+(\d+)\b/.exec(trailer)?.[1]);
+    if (!Number.isSafeInteger(size) || size <= 0 || size > 0x7fffffff ||
+        !/^(?:xref\b|\d+\s+\d+\s+obj\b)/.test(header)) throw new Error("Trailer PDF non supportato.");
+
+    // Keep the parsed source immutable even for pages sharing a Contents array.
+    // The node resolves existing references in the source. All replacements
+    // are registered exclusively in the temporary context.
+    const page = doc.getPage(pageIndex);
+    const node = page.node.clone();
+    const contents = node.Contents();
+    if (contents instanceof libs.PDFArray) node.set(libs.PDFName.of("Contents"), contents.clone());
+    const context = libs.PDFContext.create();
+    context.largestObjectNumber = Math.max(size - 1, doc.context.largestObjectNumber);
+    context.assign(page.ref, node);
+    const target = {context, getPage: () => ({node, doc})};
+    App.applyNativePdfObjectsToDocument(target, pageIndex, edits);
+
+    const xref = libs.PDFCrossRefSection.createEmpty();
+    const parts = [];
+    let length = 0;
+    function append(part) {
+      parts.push(part);
+      length += typeof part === "string" ? part.length : part.sizeInBytes();
+    }
+    append("\n");
+    for (const [ref, object] of context.enumerateIndirectObjects()) {
+      xref.addEntry(ref, bytes.length + length);
+      append(`${ref.objectNumber} ${ref.generationNumber} obj\n`);
+      append(object);
+      append("\nendobj\n");
+    }
+    const offset = bytes.length + length;
+    append(xref);
+    append("\n");
+    append(libs.PDFTrailerDict.of(context.obj({
+      Size: context.largestObjectNumber + 1, Root, Info, ID, Prev: prev
+    })));
+    append("\n");
+    append(libs.PDFTrailer.forLastCrossRefSectionOffset(offset));
+    const delta = new Uint8Array(length);
+    let cursor = 0;
+    for (const part of parts) {
+      if (typeof part === "string") {
+        delta.set(pdfStringToBytes(part), cursor);
+        cursor += part.length;
+      } else cursor += part.copyBytesInto(delta, cursor);
+    }
+    return delta;
+  };
+
   App.getRenderablePdfBytesForPage = async function getRenderablePdfBytesForPage(pageInfo) {
     if (!App.hasNativePdfObjectEdits(pageInfo)) return pageInfo.sourceBytes;
     const key = `${pageInfo.id}|${App.getNativePdfEditSignature(pageInfo)}`;
@@ -1892,7 +1968,10 @@
       if (key.startsWith(`${pageInfo.id}|`)) editedBytesCache.delete(key);
     }
     for (const key of [...(App.pdfCache?.keys?.() || [])]) {
-      if (String(key).includes(`|native|${pageInfo.id}|`)) App.pdfCache.delete(key);
+      if (String(key).includes(`|native|${pageInfo.id}|`)) {
+        App.disposeCachedPdfDocument?.(App.pdfCache.get(key));
+        App.pdfCache.delete(key);
+      }
     }
   };
 })(window.PDFStudio);

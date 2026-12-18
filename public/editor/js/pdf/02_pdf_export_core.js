@@ -441,12 +441,12 @@
           return null;
         }
 
-        if (!hasNativeEdits) {
-          sourceDocCache.set(sourceKey, Promise.resolve(originalDoc));
-        } else {
-          const bytes = await (App.getRenderablePdfBytesForPage?.(pageInfo) || pageInfo.sourceBytes);
-          sourceDocCache.set(sourceKey, App.loadPdfLibExportSourceDocument(bytes));
+        if (hasNativeEdits) {
+          // This freshly loaded export source belongs only to this edit key.
+          // Copy the modified page directly, without a save/reparse round trip.
+          App.applyNativePdfObjectsToDocument(originalDoc, pageInfo.sourcePageIndex || 0, pageInfo.nativePdfObjects);
         }
+        sourceDocCache.set(sourceKey, Promise.resolve(originalDoc));
         trimSourceDocCache(sourceKey);
       }
 
