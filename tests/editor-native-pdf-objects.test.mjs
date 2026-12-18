@@ -1227,3 +1227,153 @@ test("clicks and crossing windows test actual strokes including transformed outl
   assert.equal(ui.findNativePdfObjectAtPoint({x:30,y:70}),objects[0]);
   assert.equal(ui.findNativePdfObjectAtPoint({x:30,y:30},page,{tolerance:1}),null);
 });
+
+test("direct edits keep the original font reference, text matrix, size and color across preview and export", async () => {
+  const app = await loadNativeEngine();
+  const bytes = await createFixture();
+  const doc = await PDFLib.PDFDocument.load(bytes);
+  const {objects} = app.inspectNativePdfPageInDocument(doc);
+  const object = objects.find(o=>o.kind==="text");
+  const field = app.readNativePdfTextField(doc,0,object);
+  assert.equal(field.name,"Helvetica");
+  assert.equal(field.original,"TESTO ORIGINALE");
+  const page = {id:"test",nativePdfObjects:objects};
+  const key = app.getNativePdfRenderKey(page);
+  object.textValue = "Prova è (A) / #";
+  assert.notEqual(key,app.getNativePdfRenderKey(page));
+  const before = decodePageContent(doc);
+  const delta = app.buildNativePreviewDelta(doc,bytes,0,objects);
+  assert.equal(decodePageContent(doc),before);
+  app.applyNativePdfObjectsToDocument(doc,0,JSON.parse(JSON.stringify(objects)));
+  for (const data of [Buffer.concat([bytes,delta]),await doc.save()]) {
+    const edited = await PDFLib.PDFDocument.load(data);
+    const after = decodePageContent(edited);
+    assert.equal(before.replace(/<[\da-f]+> Tj/i,""),after.replace(/\[<[\da-f]+>\] TJ/i,""));
+    const text = app.inspectNativePdfPageInDocument(edited).objects.find(o=>o.kind==="text");
+    assert.equal(app.readNativePdfTextField(edited,0,text).original,object.textValue);
+    assert.equal(text.bboxPdf.h,object.bboxPdf.h);
+    assert.equal(text.bboxPdf.x,object.bboxPdf.x);
+  }
+});
+
+test("kerning survives a partial edit and a longer string leaves adjacent TJ text in position", async () => {
+  const app = await loadNativeEngine();
+  const doc = await drawingDocument("BT /F 1 Tf 12 0 0 12 40 310 Tm", "[(A)-20(V)-3500(B)]TJ 0 -2 Td (C) Tj ET");
+  const {objects} = app.inspectNativePdfPageInDocument(doc);
+  assert.equal(objects.length,3);
+  assert.equal(app.readNativePdfTextField(doc,0,objects[0]).original,"AV");
+  objects[0].textValue = "AVA";
+  objects[2].textValue = "XYZ";
+  app.applyNativePdfObjectsToDocument(doc,0,objects);
+  const saved = await PDFLib.PDFDocument.load(await doc.save());
+  assert.match(decodePageContent(saved),/<41> -20 <5641> 667 -3500/);
+  const updated = app.inspectNativePdfPageInDocument(saved).objects;
+  assert.ok(Math.abs(objects[1].bboxPdf.x-updated[1].bboxPdf.x)<0.0001);
+  assert.equal(updated[2].bboxPdf.y,objects[2].bboxPdf.y);
+  assert.equal(app.readNativePdfTextField(saved,0,updated[2]).original,"XYZ");
+});
+
+test("unavailable characters, outlined lettering, unsupported rotation and protected documents fail closed", async () => {
+  const app = await loadNativeEngine();
+  const doc = await drawingDocument("BT /F 12 Tf (ABC) Tj ET BT /F 12 Tf 0 1 -1 0 30 40 Tm (ABC) Tj ET");
+  const [object,rotated] = app.inspectNativePdfPageInDocument(doc).objects;
+  const before = decodePageContent(doc);
+  for (const other of [rotated,{...object,vectorParts:[{}]}]) {
+    assert.throws(()=>app.readNativePdfTextField(doc,0,other),/font originale/);
+  }
+  assert.throws(()=>app.readNativePdfTextField({isEncrypted:true},0,object),/protett/);
+  object.textValue = "Nuovo 🦊";
+  assert.throws(()=>app.applyNativePdfObjectsToDocument(doc,0,[object]),/non disponibile/);
+  assert.equal(decodePageContent(doc),before);
+  object.deleted = true;
+  app.applyNativePdfObjectsToDocument(doc,0,[object]);
+  assert.doesNotMatch(decodePageContent(doc),/Tf \(ABC\) Tj/);
+});
+
+test("custom subset mapping uses exact font codes and never guesses missing or duplicate variants", async () => {
+  const app = await loadNativeEngine();
+  const doc = await drawingDocument("BT /F 10 Tf <01020304> Tj ET");
+  const ctx = doc.context;
+  const cmap = "2 beginbfrange\n<01><03><0041>\n<04><05>[<0031><0031>]\nendbfrange\n1 beginbfchar\n<06><0044>\nendbfchar";
+  const font = ctx.obj({
+    Type:"Font",Subtype:"Type1",BaseFont:"ABCDEF+Subset",FirstChar:1,LastChar:6,
+    Widths:[500,500,500,500,600,0],
+    FontDescriptor:ctx.obj({FontFile3:ctx.register(ctx.flateStream("fixture"))}),
+    ToUnicode:ctx.register(ctx.flateStream(cmap))
+  });
+  doc.getPage(0).node.setFontDictionary(PDFLib.PDFName.of("F"),ctx.register(font));
+  const [object] = app.inspectNativePdfPageInDocument(doc).objects;
+  const field = app.readNativePdfTextField(doc,0,object);
+  assert.equal(field.original,"ABC1");
+  assert.throws(()=>app.prepareNativePdfTextEdit(field,"D"),/non disponibile/);
+  assert.equal(app.prepareNativePdfTextEdit(field,"1CA").body,"<040301>");
+  object.textValue = "1CA";
+  app.applyNativePdfObjectsToDocument(doc,0,[object]);
+  assert.match(decodePageContent(doc),/\/F 10 Tf \[<040301>\] TJ/);
+});
+
+test("double click edits a single field, records history only on change and can restore the source", async () => {
+  const engine = await loadNativeEngine();
+  const doc = await drawingDocument("BT /F 12 Tf (ABC) Tj ET");
+  const {objects} = engine.inspectNativePdfPageInDocument(doc);
+  const [object] = objects;
+  const field = engine.readNativePdfTextField(doc,0,object);
+  const page = {nativePdfObjects:objects};
+  const history=[];
+  const app = await loadNativeUi(page,{...engine,pushHistory:()=>history.push(object.textValue)});
+  let selected;
+  app.editNativePdfText = o => {selected=o;};
+  app.startNativePdfObjectMoveById({button:0,detail:2,preventDefault(){},stopPropagation(){}},object.id);
+  assert.equal(selected,object);
+  assert.equal(app.state.drag,null);
+  assert.equal(await app.commitNativePdfText(page,object,field,"ABC"),false);
+  await assert.rejects(app.commitNativePdfText(page,object,field,"🦊"),/non disponibile/);
+  assert.equal(history.length,0);
+  assert.equal(await app.commitNativePdfText(page,object,field,"ABCDEF"),true);
+  assert.ok(object.bboxPdf.w>field.spec.width);
+  assert.equal(await app.commitNativePdfText(page,object,field,"ABC"),true);
+  assert.deepEqual(history,[undefined,"ABCDEF"]);
+  assert.equal(object.bboxPdf.w,field.spec.width);
+  assert.equal(app.hasNativePdfObjectEdits(page),false);
+});
+
+test("the native text field blocks an unavailable glyph, cancels cleanly and applies a valid correction", async () => {
+  const engine = await loadNativeEngine();
+  const doc = await drawingDocument("BT /F 12 Tf (ABC) Tj ET");
+  const {objects} = engine.inspectNativePdfPageInDocument(doc);
+  const object = objects[0];
+  const page = {nativePdfObjects:objects};
+  let active;
+  function createElement() {
+    const input = {
+      addEventListener(type,fn){ this[type]=fn; },
+      focus(){}, select(){}, setAttribute(){}, removeAttribute(){}
+    };
+    const nodes = {input,small:{},p:{},form:{},'[type="submit"]':{},'[type="button"]':{}};
+    return {
+      nodes,querySelector(selector){return nodes[selector];},
+      setAttribute(){},addEventListener(){},showModal(){active=this;},close(){active=null;}
+    };
+  }
+  const app = await loadNativeUi(page,{
+    ...engine,
+    readNativePdfTextFieldResponsive: async () => structuredClone(engine.readNativePdfTextField(doc,0,object))
+  },{},{createElement,body:{appendChild(){}}});
+  app.setNativePdfObjectSelection([object.id]);
+  await app.focusNativePdfObjectEditor();
+  assert.equal(active.nodes.input.value,"ABC");
+  active.nodes.input.value="😀";
+  active.nodes.input.input();
+  assert.equal(active.nodes['[type="submit"]'].disabled,true);
+  await active.nodes.form.onsubmit({preventDefault(){}});
+  assert.equal(object.textValue,undefined);
+  active.nodes['[type="button"]'].onclick();
+  assert.equal(active,null);
+  await app.focusNativePdfObjectEditor();
+  active.nodes.input.value="ABCDEF";
+  active.nodes.input.input();
+  assert.match(active.nodes.p.textContent,/più largo/);
+  await active.nodes.form.onsubmit({preventDefault(){}});
+  assert.equal(active,null);
+  assert.equal(object.textValue,"ABCDEF");
+});

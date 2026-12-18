@@ -62,6 +62,12 @@ self.addEventListener("message", async event => {
     const doc = await loadSource(bytes, type === "render");
     self.PDFStudio.assertNativePdfUnprotected(doc);
 
+    if (type === "textField") {
+      const result = self.PDFStudio.readNativePdfTextField(doc,pageIndex,event.data.object);
+      self.postMessage({requestId,type,result});
+      return;
+    }
+
     if (type === "preview") {
       const delta = self.PDFStudio.buildNativePreviewDelta(doc, bytes, pageIndex, event.data.nativeObjects);
       self.postMessage({ requestId, type, result:delta.buffer }, [delta.buffer]);

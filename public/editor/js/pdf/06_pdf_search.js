@@ -18,7 +18,7 @@
 
   App.getPdfSearchCacheKey = function getPdfSearchCacheKey(pageInfo) {
     if (!pageInfo || pageInfo.blank) return null;
-    return `${App.getPdfSourceKey?.(pageInfo) || pageInfo.sourceId || pageInfo.id}:${pageInfo.sourcePageIndex || 0}`;
+    return `${App.getNativePdfRenderKey?.(pageInfo) || App.getPdfSourceKey?.(pageInfo) || pageInfo.sourceId || pageInfo.id}:${pageInfo.sourcePageIndex || 0}`;
   };
 
   App.textFromPdfTextContent = function textFromPdfTextContent(textContent) {
@@ -41,7 +41,7 @@
 
     if (!App.pdfSearch.textCache.has(key)) {
       const pending = (async () => {
-        const page = await App.getPdfPageForPageInfo?.(pageInfo, { sourceOnly: true });
+        const page = await App.getPdfPageForPageInfo?.(pageInfo);
         if (!page) return { text: "" };
         const textContent = await App.getSelectablePdfTextContent(pageInfo, page);
         return { text: App.textFromPdfTextContent?.(textContent) || "" };

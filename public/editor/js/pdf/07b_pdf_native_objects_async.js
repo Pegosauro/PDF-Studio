@@ -122,6 +122,9 @@
     }
   }
 
+  App.readNativePdfTextFieldResponsive = (pageInfo,object) =>
+    requestWithCachedSource("textField",pageInfo,{object});
+
   App.recognizeCadTextResponsive = pageInfo => requestWithCachedSource("cadText", pageInfo);
 
   App.inspectNativePdfPageResponsive = async function inspectNativePdfPageResponsive(pageInfo) {
@@ -142,7 +145,7 @@
     }
 
     const nativeObjects = (pageInfo.nativePdfObjects || [])
-      .filter(object => object?.deleted || App.isNativePdfObjectTransformed?.(object))
+      .filter(object => object?.deleted || object?.textValue || App.isNativePdfObjectTransformed?.(object))
       .map(object => ({
         id: object.id,
         kind: object.kind,
@@ -154,6 +157,8 @@
           ({rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator})),
         strokePart: object.strokePart,
         textSpan: object.textSpan,
+        textSource: object.textSource,
+        textValue: object.textValue,
         streamIndex: object.streamIndex,
         streamLength: object.streamLength,
         rangeStart: object.rangeStart,

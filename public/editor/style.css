@@ -9647,3 +9647,27 @@ html[data-theme="dark"] .color-palette-swatch { border-color: #ffffff40; }
 .pdf-table-dialog footer { border-top: 1px solid var(--line); }
 .pdf-table-dialog footer span { color: var(--muted); }
 .pdf-table-dialog textarea { min-height: 64px; }
+
+.native-text-dialog {
+  position: fixed;
+  width: min(390px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 8px 36px #0003;
+}
+.native-text-dialog::backdrop { background: rgb(18 24 31 / 9%); }
+.native-text-dialog form { display: grid; gap: 8px; }
+.native-text-dialog label { font-size: 15px; font-weight: 650; }
+.native-text-dialog small, .native-text-dialog p {
+  margin: 0; color: var(--muted); line-height: 1.4; font-size: 12px; overflow-wrap: anywhere;
+}
+.native-text-dialog input {
+  width: 100%; min-width: 0; font-size: 16px; padding: 8px; border: 1px solid var(--line-strong);
+  border-radius: 6px; background: var(--panel-soft); color: inherit; outline-color: var(--accent);
+}
+.native-text-dialog input[aria-invalid] + p { color: var(--danger, #ba3434); }
+.native-text-dialog footer { display: flex; justify-content: flex-end; gap: 8px; }

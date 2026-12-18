@@ -266,6 +266,7 @@
       merged.push(!previous ? object : {
         ...object,
         deleted: !!previous.deleted,
+        ...(typeof previous.textValue === "string" ? {textValue:previous.textValue,bboxPdf:{...previous.bboxPdf}} : {}),
         transformPdf: Array.isArray(previous.transformPdf) ? [...previous.transformPdf] : object.transformPdf,
         txPdf: Number(previous.txPdf || 0),
         tyPdf: Number(previous.tyPdf || 0),
@@ -276,7 +277,7 @@
     // A legacy edit can address a compound path that is now split. Mixing
     // old and new ranges could discard the edit or produce overlapping edits.
     if (previousObjects.some(o=>o && !matched.has(o) && (o.deleted || o.nativePdfGroupId ||
-        o.txPdf || o.tyPdf || App.isNativePdfObjectTransformed?.(o)))) {
+        o.txPdf || o.tyPdf || o.textValue || App.isNativePdfObjectTransformed?.(o)))) {
       return previousObjects;
     }
     return merged;
@@ -954,6 +955,11 @@
     }
 
     const ids = App.getSelectedNativePdfObjectIds?.(pageInfo) || [id];
+    if (event.detail === 2 && ids.length === 1 && object.kind === "text") {
+      App.state.suppressNextStageClick = false;
+      App.editNativePdfText(object);
+      return true;
+    }
     const objects = getNativePdfObjectLookup(pageInfo);
     const originals = ids.map(objectId => {
       const selectedObject = objects.get(objectId);
@@ -1823,16 +1829,22 @@
       App.els.nativePdfSelectionHint.textContent = count > 1
         ? "Le maniglie trasformano l’intera selezione mantenendo invariati ordine e aspetto originali nel PDF."
         : single?.vectorParts
-          ? "Scritta composta da tracciati. Puoi spostarla, ridimensionarla o separarne i tratti. I caratteri non sono copiabili."
+          ? "Scritta composta da tracciati. Puoi spostarla, ridimensionarla o separarne i tratti. Non contiene un font da modificare."
         : single?.kind === "text"
-          ? "Il testo viene trattato come un oggetto: font e colori originali restano invariati."
+          ? single.textSource
+            ? "Doppio clic per modificare il testo con il font e la dimensione originali."
+            : "Puoi trasformare la scritta, ma il testo non è modificabile con il font originale."
           : "Le maniglie modificano direttamente questo elemento nel content stream originale.";
     }
 
     const editButton = App.els?.nativePdfEditBtn;
     const groupButton = App.els?.nativePdfGroupBtn;
     const deleteButton = App.els?.nativePdfDeleteBtn;
-    if (editButton) editButton.disabled = count === 0;
+    if (editButton) {
+      editButton.disabled = count === 0;
+      const label = editButton.querySelector?.(".action-label");
+      if (label) label.textContent = single?.textSource ? "Modifica testo" : "Modifica";
+    }
     if (deleteButton) deleteButton.disabled = count === 0;
     if (groupButton) {
       const canSplit = single?.vectorParts?.length > 1;
@@ -1848,9 +1860,114 @@
     }
   };
 
+  App.commitNativePdfText = async function(page, object, field, value) {
+    if (App.getCurrentPage?.() !== page || App.isNativePdfProtected?.(page) ||
+        object.deleted || !object.textSource || App.getNativePdfObjectById(object.id,page) !== object ||
+        value === (object.textValue ?? field.original)) return false;
+    const {width} = App.prepareNativePdfTextEdit(field,value);
+    const index = App.state.selectedPageIndex;
+    App.pushHistory?.("modifica testo PDF originale", {pageOnly:true});
+    App.cancelPendingNativePdfObjectRender?.();
+    if (value === field.original) delete object.textValue;
+    else object.textValue = value;
+    object.bboxPdf = {...object.bboxPdf,w:width};
+    App.invalidateNativePdfObjectCache?.(page);
+    App.invalidateNativePdfObjectSpatialIndex?.(page);
+    App.scheduleNativePdfObjectSpatialIndexBuild?.(page);
+    App.markPageDirty?.(index,{reason:"testo PDF originale modificato"});
+    await App.renderCurrentPage?.({preserveCanvas:true});
+    App.queueThumbRender?.(index,30);
+    if (App.getCurrentPage?.() === page) App.setStatus?.("Testo aggiornato con il font e la dimensione originali");
+    return true;
+  };
+
+  let textRequest = 0;
+  App.editNativePdfText = async function(object) {
+    const page = App.getCurrentPage?.();
+    if (!page || App.isNativePdfProtected?.(page) || object.deleted) return;
+    if (!object.textSource || object.vectorParts) {
+      App.showToast?.(object.vectorParts ? "Questa scritta è composta da tracciati senza un font modificabile."
+        : "Impossibile modificare questa scritta mantenendo il font originale.", "warning");
+      return;
+    }
+
+    const request = ++textRequest;
+    let field;
+    try {
+      field = await App.readNativePdfTextFieldResponsive(page,object);
+      App.prepareNativePdfTextEdit(field,object.textValue ?? field.original);
+    } catch (error) {
+      if (request === textRequest && App.getCurrentPage?.() === page) {
+        App.showToast?.(error.message || "Font PDF non disponibile.", "warning");
+      }
+      return;
+    }
+    if (request !== textRequest || App.getCurrentPage?.() !== page || App.state.tool !== "pdf-object" ||
+        App.getSelectedNativePdfObject?.() !== object || App.isNativePdfProtected?.(page)) return;
+
+    const dialog = document.createElement("dialog");
+    dialog.className = "native-text-dialog";
+    dialog.setAttribute("aria-label","Modifica testo PDF");
+    dialog.innerHTML = '<form><label for="nativeTextValue">Modifica testo</label><small></small>' +
+      '<input id="nativeTextValue" autocomplete="off" spellcheck="false" aria-describedby="nativeTextHint">' +
+      '<p id="nativeTextHint" aria-live="polite"></p><footer>' +
+      '<button class="btn" type="button">Annulla</button><button class="btn primary" type="submit">Applica</button>' +
+      '</footer></form>';
+    const input = dialog.querySelector("input");
+    const hint = dialog.querySelector("p");
+    const submit = dialog.querySelector('[type="submit"]');
+    input.value = object.textValue ?? field.original;
+    dialog.querySelector("small").textContent = field.name + " · Dimensione originale";
+    const validate = () => {
+      try {
+        const {width} = App.prepareNativePdfTextEdit(field,input.value);
+        hint.textContent = width > field.spec.width + 0.1
+          ? "Testo più largo dell’originale. Controlla che non si sovrapponga ad altri elementi."
+          : "Font e altezza restano invariati.";
+        input.removeAttribute("aria-invalid");
+        submit.disabled = false;
+      } catch (error) {
+        hint.textContent = error.message;
+        input.setAttribute("aria-invalid","true");
+        submit.disabled = true;
+      }
+    };
+    input.addEventListener("input",validate);
+    dialog.addEventListener("keydown",event => event.stopPropagation());
+    dialog.addEventListener("paste",event => event.stopPropagation());
+    dialog.querySelector('[type="button"]').onclick = () => dialog.close();
+    dialog.addEventListener("close",() => dialog.remove(),{once:true});
+    dialog.querySelector("form").onsubmit = async event => {
+      event.preventDefault();
+      validate();
+      if (submit.disabled) return;
+      dialog.close();
+      try {
+        await App.commitNativePdfText(page,object,field,input.value);
+      } catch (error) {
+        App.showToast?.(error.message || "Errore durante l’aggiornamento del testo.","error");
+      }
+    };
+    validate();
+    const box = App.els.overlay?.querySelector(".native-pdf-selection-box")?.getBoundingClientRect();
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    if (box) {
+      const {width,height} = dialog.getBoundingClientRect();
+      const below = box.bottom+12;
+      const top = below+height < window.innerHeight-8 ? below : box.top-height-12;
+      dialog.style.margin = "0";
+      dialog.style.left = Math.max(8,Math.min(box.left,window.innerWidth-width-8))+"px";
+      dialog.style.top = Math.max(8,Math.min(top,window.innerHeight-height-8))+"px";
+    }
+    input.focus({preventScroll:true});
+    input.select();
+  };
+
   App.focusNativePdfObjectEditor = function focusNativePdfObjectEditor() {
     const objects = App.getSelectedNativePdfObjects?.() || [];
     if (!objects.length) return false;
+    if (objects.length === 1 && objects[0].textSource) return App.editNativePdfText(objects[0]);
     App.renderOverlay?.();
     const focusSelection = () => {
       const box = App.els?.overlay?.querySelector?.(".native-pdf-selection-box");

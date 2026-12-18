@@ -18,7 +18,7 @@
   };
 
   App.isModalDialogActive = function isModalDialogActive() {
-    return !!document.querySelector(".pdf-table-dialog[open], .custom-dialog-backdrop, .library-save-backdrop, .bookmark-dialog-backdrop, .restore-backup-backdrop, .export-progress-backdrop:not(.hidden), .inspector-graphic-picker, .color-palette-popover, .settings-panel:not(.hidden)");
+    return !!document.querySelector(".native-text-dialog[open], .pdf-table-dialog[open], .custom-dialog-backdrop, .library-save-backdrop, .bookmark-dialog-backdrop, .restore-backup-backdrop, .export-progress-backdrop:not(.hidden), .inspector-graphic-picker, .color-palette-popover, .settings-panel:not(.hidden)");
   };
 
   App.activateSpacePan = function activateSpacePan() {

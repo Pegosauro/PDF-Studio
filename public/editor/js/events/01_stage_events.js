@@ -19,6 +19,7 @@
 
 
   App.onStageDoubleClick = function onStageDoubleClick(event) {
+    if (App.state.tool === "pdf-object") return;
     if (event.button !== 0) return;
     if (event.target.closest(".ann-text.editing") || event.target.closest("[contenteditable='true']")) return;
     if (event.target.closest(".object-handle") || event.target.closest(".object-handles") || event.target.closest("#cropBox")) return;

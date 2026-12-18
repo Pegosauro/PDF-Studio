@@ -15,7 +15,7 @@
     "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
     "W", "W*", "y", "'", "\""
   ]);
-  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 9;
+  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 10;
   const IDENTITY_MATRIX = Object.freeze([1, 0, 0, 1, 0, 0]);
   const editedBytesCache = new Map();
 
@@ -547,17 +547,30 @@
     if (!run || run.style!==style || Math.abs(dy*ux-dx*uy)>height*.22 ||
         gap>height*.72 || gap < -height*.35) {
       run = {
-        style, start, bounds:null,
+        style, start, bounds:null, showStart:op.start,
+        // A single, horizontal text-show operand can be replaced without
+        // rewriting font selection, position, size, colour or text scaling.
+        field:(array || op.name==="Tj") && state.fontName && state.fontSize>0 &&
+          state.horizontalScale>0 && matrix[0]>0 && matrix[3]>0 && !matrix[1] && !matrix[2] ? {
+            start, fontName:state.fontName, fontSize:state.fontSize, array,
+            charSpacing:state.charSpacing, wordSpacing:state.wordSpacing,
+            scale:matrix[0]*state.horizontalScale/100
+          } : null,
         cursor: op.name==="'" || op.name==='"' ? block.beforeShow : textCursor(state),
         startsInArray:array
       };
       block.runs.push(run);
     }
+    if (run.showStart !== op.start) run.field = null;
     run.bounds = includeBox(run.bounds,box);
     run.end = end;
     run.endsInArray = array;
     run.tip = App.transformPdfPoint(matrix,advance,state.rise);
     return run;
+  }
+
+  function fieldMetadata(run) {
+    return run?.field ? {textSource:{...run.field, end:run.end, width:boundsToBox(run.bounds).w}} : {};
   }
 
   function renderCursor(cursor) {
@@ -1110,6 +1123,7 @@
           };
           const runs = textBlock.runs;
           if (runs.length<2 || textBlock.keepTogether) {
+            if (runs.length===1 && !textBlock.keepTogether) candidate.extra = fieldMetadata(runs[0]);
             candidates.push(candidate);
             addCandidateToScopes(candidate, candidate.scopeIds);
           } else {
@@ -1118,7 +1132,7 @@
                 ...candidate, order:candidate.order+"."+index,
                 start:run.start, end:run.end, bbox:boundsToBox(run.bounds),
                 originalOperator:"text-run",
-                extra:{textSpan:{
+                extra:{...fieldMetadata(run), textSpan:{
                   before:run.cursor, after:run.after,
                   startsInArray:run.startsInArray, endsInArray:run.endsInArray
                 }}
@@ -1505,7 +1519,7 @@
       const defaultWidth = getPdfNumericValue(getDictionaryEntry(metricsSource, "DW", libs))
         ?? (codeBytes===2 ? 1000 : descriptorMetrics.missingWidth);
       metadata.set(resourceName.toString(), {
-        subtype,
+        fontDict, metricsSource, subtype,
         baseFont,
         codeBytes,
         widths,
@@ -1516,6 +1530,173 @@
     }
 
     return metadata;
+  }
+
+  // Only invert explicit, unambiguous single-character mappings. A ToUnicode
+  // CMap is data, never executable PostScript. Skip ligatures and surrogates.
+  function readUnicodeMap(stream, libs) {
+    const bytes = decodePdfStream(stream, libs);
+    if (bytes.length > 4194304) return null;
+    const source = pdfBytesToString(bytes).replace(/%[^\r\n]*/g, "");
+    if (/\busecmap\b/.test(source)) return null;
+    const result = new Map();
+    const hex = token => /^<(?:[\da-f]{2}){1,2}>$/i.test(token) ? parseInt(token.slice(1,-1),16) : NaN;
+    let budget = 65536;
+    for (const block of source.matchAll(/\bbeginbf(char|range)\b([\s\S]*?)\bendbf\1\b/g)) {
+      const tokens = block[2].match(/<[^<>]*>|\[|\]|[^\s<>\[\]]+/g) || [];
+      let i = 0;
+      while (i < tokens.length) {
+        const first = hex(tokens[i++]);
+        const last = block[1] === "char" ? first : hex(tokens[i++]);
+        if (!(first <= last) || (budget -= last-first+1) < 0) return null;
+        const array = tokens[i] === "[";
+        const base = hex(tokens[i++]);
+        for (let code=first; code<=last; code++) {
+          const point = array ? hex(tokens[i++]) : base + code-first;
+          if (result.has(code)) return null;
+          if (point >= 32 && point <= 0xfffc && !(point >= 0x7f && point < 0xa0) &&
+              !(point >= 0xd800 && point <= 0xf8ff)) result.set(code,String.fromCharCode(point));
+        }
+        if (array && tokens[i++] !== "]") return null;
+      }
+    }
+    return result;
+  }
+
+  const unavailableText = "Impossibile modificare questa scritta mantenendo il font originale.";
+  function textAlphabet(font, libs) {
+    if (!font) throw new Error(unavailableText);
+    if (font.alphabet) return font.alphabet;
+    const {fontDict, baseFont, subtype, widths, codeBytes} = font;
+    const encoding = getDictionaryEntry(fontDict,"Encoding",libs)?.toString();
+    const unicode = getDictionaryEntry(fontDict,"ToUnicode",libs);
+    const name = baseFont.slice(1);
+    const standard = /^(Helvetica|Courier|Times)(-|$)/.test(name) &&
+      Object.values(libs.StandardFonts || {}).includes(name) &&
+      !getDictionaryEntry(fontDict,"FontDescriptor",libs);
+    let mapping;
+    if (standard && !unicode && encoding === "/WinAnsiEncoding") {
+      const embedder = libs.StandardFontEmbedder.for(name);
+      mapping = new Map();
+      for (const point of embedder.encoding.supportedCodePoints) {
+        const char = String.fromCodePoint(point);
+        const code = embedder.encoding.encodeUnicodeCodePoint(point).code;
+        mapping.set(code,char);
+        if (!widths.has(code)) widths.set(code,embedder.widthOfTextAtSize(char,1000));
+      }
+    } else if (unicode && (subtype === "/TrueType" || subtype === "/Type1" ||
+        (subtype === "/Type0" && encoding === "/Identity-H"))) {
+      const descriptor = getDictionaryEntry(font.metricsSource,"FontDescriptor",libs);
+      if (["FontFile","FontFile2","FontFile3"].some(key => getDictionaryEntry(descriptor,key,libs))) {
+        mapping = readUnicodeMap(unicode,libs);
+      }
+    }
+    if (!mapping?.size) throw new Error(unavailableText);
+    const glyphs = new Map(), byCode = new Map();
+    for (const [code,char] of mapping) {
+      const width = widths.get(code);
+      if (!(width > 0) || code >= 256**codeBytes || !code) continue;
+      const hex = code.toString(16).padStart(2*codeBytes,"0");
+      const glyph = {hex,width,space:codeBytes===1 && code===32};
+      byCode.set(code,glyph);
+      glyphs.set(char, glyphs.has(char) ? null : glyph);
+    }
+    return font.alphabet = {mapping,glyphs,byCode};
+  }
+
+  function fieldFromSegment(object, segment, fonts) {
+    const spec = object.textSource;
+    if (!spec || object.kind !== "text" || object.vectorParts || object.deleted ||
+        fingerprintSource(segment) !== object.segmentFingerprint ||
+        !(object.rangeStart <= spec.start && spec.start < spec.end && spec.end <= object.rangeEnd)) {
+      throw new Error(unavailableText);
+    }
+    const font = fonts.get(spec.fontName);
+    const alphabet = textAlphabet(font, window.PDFLib || App.libs);
+    let glyphs = alphabet.glyphs;
+    const raw = segment.slice(spec.start-object.rangeStart,spec.end-object.rangeStart);
+    const parsed = App.tokenizeNativePdfContent(spec.array ? "["+raw+"] TJ" : raw);
+    const operation = parsed.operators[0];
+    if (parsed.unsupported || parsed.operators.length !== 1 || operation.name !== (spec.array ? "TJ" : "Tj")) {
+      throw new Error(unavailableText);
+    }
+    const chars = [], kerning = [];
+    let adjustment = 0;
+    for (const part of getTextShowParts(operation)) {
+      if (Number.isFinite(part.adjustment)) { adjustment += part.adjustment; continue; }
+      if (part.bytes.length % font.codeBytes) throw new Error(unavailableText);
+      for (const code of getFontGlyphCodes(part.bytes,font)) {
+        const char = alphabet.mapping.get(code);
+        const glyph = alphabet.byCode.get(code);
+        if (!glyph) throw new Error(unavailableText);
+        // Some fonts map both ordinary and tabular digits to the same
+        // Unicode value. Resolve only the variant present in this field.
+        if (glyphs.get(char) === null) {
+          if (glyphs === alphabet.glyphs) glyphs = new Map(glyphs);
+          glyphs.set(char,glyph);
+        }
+        if (glyphs.get(char) !== glyph) throw new Error(unavailableText);
+        kerning.push(adjustment);
+        chars.push(char);
+        adjustment = 0;
+      }
+    }
+    if (!chars.join("").trim()) throw new Error(unavailableText);
+    return {original:chars.join(""), kerning, glyphs, spec, name:font.baseFont.replace(/^\/(?:[A-Z]{6}\+)?/,"")};
+  }
+
+  App.readNativePdfTextField = function(doc,pageIndex,object) {
+    App.assertNativePdfUnprotected(doc);
+    const page = doc.getPage(pageIndex);
+    const streams = getPageContentStreams(page,App.libs);
+    const source = object.joinedStreams ? streams.map(item=>pdfBytesToString(item.bytes)).join("\n")
+      : pdfBytesToString(streams[object.streamIndex].bytes);
+    const fonts = getFontMetadata(page.node.Resources(),doc,App.libs);
+    return fieldFromSegment(object,source.slice(object.rangeStart,object.rangeEnd),fonts);
+  };
+
+  // Reuse the same font resource and all graphics/text state. Preserve the
+  // original pair adjustments on the unmodified prefix and suffix.
+  function encodeLine(field,value) {
+    if (typeof value !== "string" || !value.trim()) throw new Error("Inserisci il testo o usa Elimina per rimuoverlo.");
+    const {original,kerning,glyphs,spec} = field;
+    let prefix = 0, suffix = 0;
+    while (prefix < value.length && value[prefix] === original[prefix]) prefix++;
+    while (suffix < Math.min(original.length,value.length)-prefix &&
+           value.at(-1-suffix) === original.at(-1-suffix)) suffix++;
+    let body = "<", advance = 0, i = 0;
+    for (const char of value) {
+      const glyph = glyphs.get(char);
+      if (!glyph) throw new Error("Carattere non disponibile nel font originale «"+char+"».");
+      const adjust = i < prefix ? kerning[i] :
+        i > value.length-suffix ? kerning[original.length-value.length+i] : 0;
+      if (adjust) body += "> "+formatPdfNumber(adjust)+" <";
+      body += glyph.hex;
+      advance += glyph.width - adjust + 1000*(spec.charSpacing + (glyph.space ? spec.wordSpacing : 0))/spec.fontSize;
+      i++;
+    }
+    return {body:body+">",advance};
+  }
+
+  App.prepareNativePdfTextEdit = function(field,value) {
+    const {spec,original} = field;
+    const before = encodeLine(field,original);
+    const after = encodeLine(field,value);
+    const correction = after.advance-before.advance;
+    const width = spec.width + correction*spec.fontSize*spec.scale/1000;
+    if (!(width>0 && Number.isFinite(width))) throw new Error(unavailableText);
+    return {body:after.body,correction,width};
+  };
+
+  function replaceTextOperand(edit, segment, fonts) {
+    const field = fieldFromSegment(edit,segment,fonts);
+    const {body,correction} = App.prepareNativePdfTextEdit(field,edit.textValue);
+    const {start,end,array} = field.spec;
+    // TJ advances the text cursor without touching the line origin. Restore
+    // the old advance so a neighbouring run starts at its original position.
+    const adjusted = body + (edit.textSpan && correction ? " "+formatPdfNumber(correction) : "");
+    const operand = array ? adjusted+" " : "["+adjusted+"] TJ";
+    return segment.slice(0,start-edit.rangeStart)+operand+segment.slice(end-edit.rangeStart);
   }
 
   function inspectFormForText(stream, parentResources, doc, libs, visited, depth = 0) {
@@ -1715,6 +1896,9 @@
     return !isIdentityPdfMatrix(App.getNativePdfObjectTransform(object));
   };
 
+  App.isNativePdfObjectEdited = object => object?.deleted || typeof object?.textValue === "string" ||
+    App.isNativePdfObjectTransformed(object);
+
   function localTransformForCtm(ctm, pageTransform) {
     const current = normalizePdfMatrix(ctm);
     const inverse = invertPdfMatrix(current);
@@ -1755,13 +1939,14 @@
   App.applyNativePdfObjectsToDocument = function applyNativePdfObjectsToDocument(doc, pageIndex, nativeObjects = []) {
     const libs = App.libs;
     App.assertNativePdfUnprotected(doc);
-    const edits = (nativeObjects || []).filter(object => object?.deleted || App.isNativePdfObjectTransformed(object));
+    const edits = (nativeObjects || []).filter(App.isNativePdfObjectEdited);
     if (!edits.length) return false;
 
     const page = doc.getPage(pageIndex);
     if (!page) throw new Error("Pagina PDF non disponibile durante la modifica.");
     const streams = getPageContentStreams(page, libs);
     const editsByStream = new Map();
+    let fonts;
     const joined = edits.some(edit => edit.joinedStreams);
     if (joined && edits.some(edit => !edit.joinedStreams || edit.streamIndex !== 0)) {
       throw new Error("Analisi degli oggetti PDF incompatibili.");
@@ -1789,20 +1974,27 @@
         }
         if (edit.rangeEnd > previousStart) throw new Error("Intervalli di oggetti PDF sovrapposti: modifica annullata.");
 
-        const originalSegment = source.slice(edit.rangeStart, edit.rangeEnd);
+        let originalSegment = source.slice(edit.rangeStart, edit.rangeEnd);
         if (fingerprintSource(originalSegment) !== edit.segmentFingerprint) {
           throw new Error("L'oggetto PDF originale è cambiato e non può essere modificato in sicurezza.");
         }
 
-        let replacement = getDeletedNativePdfReplacement(edit, originalSegment);
+        const textEdit = !edit.deleted && typeof edit.textValue === "string";
+        if (textEdit) {
+          fonts ||= getFontMetadata(page.node.Resources(),page.doc,libs);
+          originalSegment = replaceTextOperand(edit,originalSegment,fonts);
+        }
+        let replacement;
         // Finish earlier subpaths before changing the CTM. An erased final
         // close-and-stroke must not close the preceding open subpath.
-        if (edit.textSpan) replacement = editTextRun(edit,originalSegment);
+        if (textEdit && !App.isNativePdfObjectTransformed(edit)) replacement = originalSegment;
+        else if (edit.textSpan) replacement = editTextRun(edit,originalSegment);
         else if (edit.strokePart && edit.deleted) replacement = edit.strokePart === "last" ? "\nS\n" : "\n";
         else if (edit.strokePart) {
           const local = localTransformForCtm(edit.ctm, App.getNativePdfObjectTransform(edit));
           replacement = `\nS\nq\n${local.map(formatPdfNumber).join(" ")} cm\n${originalSegment}\n${edit.strokePart === "inner" ? "S" : ""}\nQ\n`;
-        } else if (!edit.deleted) {
+        } else if (edit.deleted) replacement = getDeletedNativePdfReplacement(edit, originalSegment);
+        else {
           const local = localTransformForCtm(edit.ctm, App.getNativePdfObjectTransform(edit));
           const restore = invertPdfMatrix(local);
           replacement = `\n${[
@@ -1837,13 +2029,13 @@
   };
 
   App.hasNativePdfObjectEdits = function hasNativePdfObjectEdits(pageInfo) {
-    return (pageInfo?.nativePdfObjects || []).some(object => object?.deleted || App.isNativePdfObjectTransformed(object));
+    return (pageInfo?.nativePdfObjects || []).some(App.isNativePdfObjectEdited);
   };
 
   App.getNativePdfEditSignature = function getNativePdfEditSignature(pageInfo) {
     const signature = (pageInfo?.nativePdfObjects || [])
-      .filter(object => object?.deleted || App.isNativePdfObjectTransformed(object))
-      .map(object => `${object.id}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
+      .filter(App.isNativePdfObjectEdited)
+      .map(object => `${object.id}:${JSON.stringify(object.textValue)}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
       .join("|");
     return fingerprintSource(signature);
   };
