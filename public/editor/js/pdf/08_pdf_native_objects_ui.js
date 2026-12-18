@@ -846,6 +846,7 @@
     }) || [];
     let best = null, nearest = Infinity;
     for (const entry of candidates) {
+      if (options.textOnly && entry.object.kind !== "text") continue;
       const corners = entry.corners || [];
       let distance = Infinity;
       if (entry.stroke) {
@@ -932,6 +933,64 @@
     return true;
   };
 
+  // The text layer is also present before the first object analysis. Wait
+  // for a real drag before doing that work and retain even a quick mouseup.
+  App.startPdfTextCopy = function(event,point) {
+    const page = App.getCurrentPage?.();
+    if (!page?.sourceBytes || page.blank || App.isNativePdfProtected?.(page)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    App.state.suppressNextStageClick = true;
+    App.state.drag = {
+      type:"pdfTextCopy", page, point, zoom:App.state.zoom,
+      startX:event.clientX, startY:event.clientY
+    };
+    return true;
+  };
+
+  App.trackPdfTextCopy = function(event,released=false) {
+    const drag = App.state.drag;
+    if (drag?.type !== "pdfTextCopy" || drag.released) return;
+    if (event) drag.last = {clientX:event.clientX,clientY:event.clientY,shiftKey:event.shiftKey};
+    drag.released = released;
+    if (drag.pending) return drag.pending;
+    if (!drag.last || Math.hypot(drag.last.clientX-drag.startX,drag.last.clientY-drag.startY) <
+        (App.getDragThreshold?.() || 4)) {
+      if (released) App.state.drag = null;
+      return;
+    }
+    App.setStatus?.("Preparazione della copia del testo…");
+    drag.pending = resolveTextCopy(drag);
+    return drag.pending;
+  };
+
+  async function resolveTextCopy(drag) {
+    try {
+      await App.prepareNativePdfObjectsForPage(drag.page,{silent:true});
+      if (App.state.drag !== drag || App.state.tool !== "select" || App.getCurrentPage?.() !== drag.page ||
+          App.state.zoom !== drag.zoom || App.isNativePdfProtected?.(drag.page)) return;
+      const hit = App.findNativePdfObjectAtPoint(drag.point,drag.page,{textOnly:true,tolerance:2/drag.zoom});
+      if (!hit) {
+        App.showToast?.("Questa scritta non è disponibile come oggetto PDF separato.","warning");
+        App.setStatus?.("Copia del testo non disponibile");
+        return;
+      }
+      App.clearNativePdfTextSelection?.();
+      App.setTool("pdf-object");
+      App.setNativePdfObjectSelection([hit.id],{primaryId:hit.id,render:false});
+      startNativeMove(drag.startX,drag.startY,hit.id,App.getSelectedNativePdfObjectIds(drag.page),drag.page,true);
+      App.updateNativePdfObjectMove(drag.last);
+      if (drag.released) await App.finishNativePdfObjectMove();
+    } catch (error) {
+      if (App.getCurrentPage?.() === drag.page && (App.state.drag === drag || !App.state.drag)) {
+        App.setStatus?.("Copia del testo non disponibile");
+        App.showToast?.(error.message || "Impossibile copiare la scritta.","warning");
+      }
+    } finally {
+      if (App.state.drag === drag) App.state.drag = null;
+    }
+  }
+
   App.startNativePdfObjectMoveById = function startNativePdfObjectMoveById(event, id) {
     if (event.button !== 0 || App.state.tool !== "pdf-object") return;
     const pageInfo = App.getCurrentPage?.();
@@ -964,6 +1023,10 @@
       App.editNativePdfText(object);
       return true;
     }
+    return startNativeMove(event.clientX,event.clientY,id,ids,pageInfo,copy);
+  };
+
+  function startNativeMove(startX,startY,id,ids,pageInfo,copy) {
     const objects = getNativePdfObjectLookup(pageInfo);
     const originals = ids.map(objectId => {
       const selectedObject = objects.get(objectId);
@@ -979,13 +1042,12 @@
       id,
       ids: originals.map(item => item.id),
       originals,
-      startX: event.clientX,
-      startY: event.clientY,
+      startX, startY,
       historyPushed: false,
       moved: false
     };
     return true;
-  };
+  }
 
   App.startNativePdfObjectMove = function startNativePdfObjectMove(event) {
     return App.startNativePdfObjectMoveById?.(event, event.currentTarget?.dataset?.nativePdfObjectId);
@@ -1126,6 +1188,10 @@
     const pageInfo = App.getCurrentPage?.();
     const objects = App.getSelectedNativePdfObjects?.(pageInfo) || [];
     const frame = App.getNativePdfSelectionFrame?.(pageInfo, objects);
+    // A small text line can be almost entirely covered by the resize handles.
+    if ((event.ctrlKey || event.metaKey) && objects.length===1 && objects[0].kind==="text") {
+      return App.startNativePdfObjectMoveById(event,objects[0].id);
+    }
     const mode = event.currentTarget?.dataset?.resize || event.target?.dataset?.resize;
     if (!pageInfo || !objects.length || !frame || !mode) return false;
 

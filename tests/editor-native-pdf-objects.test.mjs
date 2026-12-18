@@ -1465,3 +1465,61 @@ test("copying one subpath never moves its neighbours or closes an unrelated stro
   const result=app.inspectNativePdfPageInDocument(saved).objects;
   assert.deepEqual([...result.map(o=>o.strokePoints[0])],[10,130,100,200]);
 });
+
+test("Ctrl drag from the ordinary text layer copies only the text even on quick release over a graphic",async()=>{
+  const page={sourceBytes:new Uint8Array([1]),nativePdfViewportTransform:[1,0,0,-1,0,400],
+    nativePdfObjects:["text","vector"].map(kind=>({kind,id:kind,bboxPdf:{x:10,y:290,w:40,h:15}}))};
+  const app=await loadNativeUi(page,{
+    screenToPdfPoint:()=>({x:20,y:100}),
+    setTool:tool=>{app.state.tool=tool;}
+  });
+  vm.runInNewContext(await read("public/editor/js/events/01_stage_events.js"),{window:{PDFStudio:app}});
+  app.state.tool="select";
+  let prevented=false, analyses=0, ready;
+  app.prepareNativePdfObjectsForPage=async()=>{
+    analyses++;
+    await new Promise(resolve=>{ready=resolve;});
+    await app.buildNativePdfObjectSpatialIndex(page);
+  };
+  const event={button:0,clientX:20,clientY:100,preventDefault(){prevented=true;},stopPropagation(){},
+    target:{closest:selector=>selector.includes(".pdf-text-layer span")}};
+  app.onStageMouseDown(event);
+  assert.equal(prevented,false);
+  assert.equal(app.state.drag,null);
+  app.onStageMouseDown({...event,ctrlKey:true});
+  await app.onDocumentMouseUp(event);
+  assert.equal(analyses,0);
+  app.onStageMouseDown({...event,ctrlKey:true});
+  assert.equal(prevented,true);
+  app.onDocumentMouseMove({...event,clientX:40});
+  const done=app.onDocumentMouseUp({...event,clientX:65,clientY:110});
+  assert.equal(page.nativePdfObjects.length,2);
+  ready();
+  await done;
+  assert.equal(analyses,1);
+  assert.equal(app.state.tool,"pdf-object");
+  assert.equal(app.state.drag,null);
+  assert.equal(page.nativePdfObjects.length,3);
+  const copy=app.getSelectedNativePdfObject();
+  assert.equal(copy.kind,"text");
+  assert.equal(copy.txPdf,45);
+  assert.equal(copy.tyPdf,-10);
+  assert.equal(page.nativePdfObjects[0].txPdf,undefined);
+});
+
+test("cancelled text drags and protected pages cannot create a copy",async()=>{
+  const page={sourceBytes:new Uint8Array([1]),nativePdfObjects:[]};
+  const app=await loadNativeUi(page);
+  app.state.tool="select";
+  const event={clientX:10,clientY:10,preventDefault(){},stopPropagation(){}};
+  app.isNativePdfProtected=()=>true;
+  assert.equal(app.startPdfTextCopy(event,{}),false);
+  app.isNativePdfProtected=()=>false;
+  app.prepareNativePdfObjectsForPage=async()=>true;
+  assert.equal(app.startPdfTextCopy(event,{}),true);
+  const pending=app.trackPdfTextCopy({...event,clientX:30});
+  app.state.drag=null;
+  await pending;
+  assert.equal(app.state.tool,"select");
+  assert.equal(page.nativePdfObjects.length,0);
+});

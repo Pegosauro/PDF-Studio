@@ -181,6 +181,8 @@
     }
 
     if (event.target.closest(".pdf-text-layer span, .pdf-text-layer br")) {
+      if ((event.ctrlKey || event.metaKey) && event.target.closest(".pdf-text-layer span") &&
+          App.startPdfTextCopy?.(event,point)) return;
       App.clearAnnotationSelection?.(false);
       return;
     }
@@ -370,6 +372,10 @@
       return;
     }
 
+    if (App.state.drag.type === "pdfTextCopy") {
+      App.trackPdfTextCopy(event);
+      return;
+    }
     if (App.state.drag.type === "nativePdfObjectMove") {
       App.updateNativePdfObjectMove?.(event);
       return;
@@ -417,6 +423,10 @@
   App.onDocumentMouseUp = async function onDocumentMouseUp(event) {
     if (App.state.drag?.type === "textCallout") {
       await App.finishTextCalloutDrag();
+      return;
+    }
+    if (App.state.drag?.type === "pdfTextCopy") {
+      await App.trackPdfTextCopy(event,true);
       return;
     }
     if (App.state.drag?.type === "nativePdfObjectMove") {
