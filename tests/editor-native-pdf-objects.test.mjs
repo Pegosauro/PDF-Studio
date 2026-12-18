@@ -1377,3 +1377,91 @@ test("the native text field blocks an unavailable glyph, cancels cleanly and app
   assert.equal(active,null);
   assert.equal(object.textValue,"ABCDEF");
 });
+
+test("Ctrl click toggles membership while Ctrl drag copies groups once on release at viewport scale", async () => {
+  const page = {nativePdfViewportTransform:[1,0,0,-1,0,400],
+    nativePdfObjects:["a","b","c"].map((id,i)=>({id,bboxPdf:{x:i*15,y:20,w:10,h:8},
+      nativePdfGroupId:i<2?"group":null,txPdf:3}))};
+  let history=0;
+  const app = await loadNativeUi(page,{pushHistory:()=>history++});
+  app.state.zoom=2;
+  const start = id=>app.startNativePdfObjectMoveById({button:0,ctrlKey:true,clientX:0,clientY:0,
+    preventDefault(){},stopPropagation(){}},id);
+  app.selectNativePdfObject("a");
+  start("c");
+  app.updateNativePdfObjectMove({clientX:1,clientY:1});
+  await app.finishNativePdfObjectMove();
+  assert.equal(app.getSelectedNativePdfObjects().length,3);
+  start("c");
+  await app.finishNativePdfObjectMove();
+  assert.equal(history,0);
+  start("b");
+  app.updateNativePdfObjectMove({clientX:20,clientY:12});
+  assert.equal(page.nativePdfObjects.length,3);
+  assert.equal(history,0);
+  await app.finishNativePdfObjectMove();
+  assert.equal(history,1);
+  assert.equal(page.nativePdfObjects.length,5);
+  const [a,b]=app.getSelectedNativePdfObjects();
+  assert.ok(a.nativeCopy && b.nativeCopy);
+  assert.equal(a.nativePdfGroupId,b.nativePdfGroupId);
+  assert.notEqual(a.nativePdfGroupId,"group");
+  assert.equal(a.txPdf,13);
+  assert.equal(b.tyPdf,-6);
+  assert.equal(page.nativePdfObjects[0].txPdf,3);
+  start(a.id);
+  app.updateNativePdfObjectMove({clientX:20,clientY:10,shiftKey:true});
+  await app.finishNativePdfObjectMove();
+  assert.equal(app.getSelectedNativePdfObject().txPdf,23);
+  assert.equal(app.getSelectedNativePdfObject().tyPdf,-6);
+  assert.equal(new Set(page.nativePdfObjects.map(o=>o.id)).size,7);
+});
+
+test("copies of text, paths and images survive incremental preview and export, independently of originals",async()=>{
+  const app=await loadNativeEngine();
+  const bytes=await createFixture();
+  const doc=await PDFLib.PDFDocument.load(bytes);
+  const {objects}=app.inspectNativePdfPageInDocument(doc);
+  const copies=objects.map(o=>({...o,id:o.id+"-copy",nativeCopy:true,transformPdf:[1,0,0,1,25,-20]}));
+  const edits=objects.concat(copies);
+  const delta=app.buildNativePreviewDelta(doc,bytes,0,edits);
+  app.applyNativePdfObjectsToDocument(doc,0,edits);
+  for(const data of [Buffer.concat([bytes,delta]),await doc.save()]){
+    const result=app.inspectNativePdfPageInDocument(await PDFLib.PDFDocument.load(data)).objects;
+    assert.equal(result.length,6);
+    for(const o of objects){
+      const xs=result.filter(x=>x.kind===o.kind).map(x=>x.bboxPdf.x).sort((a,b)=>a-b);
+      assert.equal(xs.length,2);
+      assert.ok(Math.abs(xs[0]-o.bboxPdf.x)<0.001);
+      assert.ok(Math.abs(xs[1]-o.bboxPdf.x-25)<0.001);
+    }
+  }
+  for(const copy of copies) copy.deleted=true;
+  assert.equal(app.hasNativePdfObjectEdits({nativePdfObjects:edits}),false);
+});
+
+test("multiple copies sharing a TJ segment keep separate text when the original is removed",async()=>{
+  const app=await loadNativeEngine();
+  const doc=await drawingDocument("BT /F 12 Tf 12 300 Td [(ABC) -4000 (DEF)] TJ ET");
+  const {objects}=app.inspectNativePdfPageInDocument(doc);
+  const [a,b]=objects;
+  const copies=["ONE","TWO"].map((textValue,i)=>({...a,id:textValue,textValue,
+    nativeCopy:true,transformPdf:[1,0,0,1,0,-30*(i+1)]}));
+  a.deleted=true;
+  app.applyNativePdfObjectsToDocument(doc,0,[a,b,...copies]);
+  const saved=await PDFLib.PDFDocument.load(await doc.save());
+  const result=app.inspectNativePdfPageInDocument(saved).objects;
+  assert.deepEqual([...result.map(o=>app.readNativePdfTextField(saved,0,o).original)],["ONE","TWO","DEF"]);
+  assert.ok(Math.abs(result[2].bboxPdf.x-b.bboxPdf.x)<0.01);
+});
+
+test("copying one subpath never moves its neighbours or closes an unrelated stroke",async()=>{
+  const app=await loadNativeEngine();
+  const doc=await drawingDocument("10 10 m 30 10 l 100 20 m 130 40 l 200 30 m 230 60 l S");
+  const {objects}=app.inspectNativePdfPageInDocument(doc);
+  const copy={...objects[1],nativeCopy:true,id:"copy",transformPdf:[1,0,0,1,30,50]};
+  app.applyNativePdfObjectsToDocument(doc,0,[...objects,copy]);
+  const saved=await PDFLib.PDFDocument.load(await doc.save());
+  const result=app.inspectNativePdfPageInDocument(saved).objects;
+  assert.deepEqual([...result.map(o=>o.strokePoints[0])],[10,130,100,200]);
+});

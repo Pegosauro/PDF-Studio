@@ -1896,7 +1896,7 @@
     return !isIdentityPdfMatrix(App.getNativePdfObjectTransform(object));
   };
 
-  App.isNativePdfObjectEdited = object => object?.deleted || typeof object?.textValue === "string" ||
+  App.isNativePdfObjectEdited = object => object?.nativeCopy ? !object.deleted : object?.deleted || typeof object?.textValue === "string" ||
     App.isNativePdfObjectTransformed(object);
 
   function localTransformForCtm(ctm, pageTransform) {
@@ -1936,6 +1936,23 @@
     return "\n% PDF Studio: oggetto PDF originale eliminato\n";
   }
 
+  // Paint a duplicate at its source, before the original changes any state.
+  // Never reuse an already edited segment: every instance has its own text
+  // and transform. A partial TJ or polyline must be closed before q/cm.
+  function paintNativeCopy(copy, segment) {
+    const local = localTransformForCtm(copy.ctm,App.getNativePdfObjectTransform(copy));
+    const transform = local.map(formatPdfNumber).join(" ")+" cm";
+    const span = copy.textSpan;
+    if (span) {
+      const cursor = renderCursor(span.before);
+      const body = (span.startsInArray ? "[" : "")+segment+(span.endsInArray ? "] TJ" : "");
+      return [span.startsInArray ? "] TJ" : "", "ET", "q", transform, "BT",
+        cursor, body, "ET", "Q", "BT", cursor, span.startsInArray ? "[" : ""].join("\n");
+    }
+    return ["",copy.strokePart ? "S" : "", "q", transform, segment,
+      copy.strokePart === "inner" ? "S" : "", "Q", ""].join("\n");
+  }
+
   App.applyNativePdfObjectsToDocument = function applyNativePdfObjectsToDocument(doc, pageIndex, nativeObjects = []) {
     const libs = App.libs;
     App.assertNativePdfUnprotected(doc);
@@ -1968,18 +1985,43 @@
       const chunks = [];
       let tail = source.length;
 
-      for (const edit of sorted) {
-        if (edit.streamLength !== source.length || edit.rangeStart < 0 || edit.rangeEnd > source.length || edit.rangeStart >= edit.rangeEnd) {
+      for (let i=0; i<sorted.length;) {
+        const first = sorted[i];
+        if (!Number.isInteger(first.rangeStart) || !Number.isInteger(first.rangeEnd) ||
+            first.rangeStart < 0 || first.rangeEnd > source.length || first.rangeStart >= first.rangeEnd) {
           throw new Error("Riferimento all'oggetto PDF originale non più valido.");
         }
-        if (edit.rangeEnd > previousStart) throw new Error("Intervalli di oggetti PDF sovrapposti: modifica annullata.");
-
-        let originalSegment = source.slice(edit.rangeStart, edit.rangeEnd);
-        if (fingerprintSource(originalSegment) !== edit.segmentFingerprint) {
+        if (first.rangeEnd > previousStart) throw new Error("Intervalli di oggetti PDF sovrapposti: modifica annullata.");
+        let originalSegment = source.slice(first.rangeStart,first.rangeEnd);
+        if (fingerprintSource(originalSegment) !== first.segmentFingerprint) {
           throw new Error("L'oggetto PDF originale è cambiato e non può essere modificato in sicurezza.");
         }
 
-        const textEdit = !edit.deleted && typeof edit.textValue === "string";
+        // Consume a source range only once, regardless of how many copies
+        // refer to it. Only one entry can modify the original itself.
+        let edit = null;
+        const copies = [];
+        while (i<sorted.length && sorted[i].rangeStart === first.rangeStart) {
+          const item = sorted[i++];
+          if (item.streamLength !== source.length || item.rangeEnd !== first.rangeEnd ||
+              item.segmentFingerprint !== first.segmentFingerprint) {
+            throw new Error("Il riferimento non corrisponde all’oggetto originale.");
+          }
+          if (!item.nativeCopy) {
+            if (edit) throw new Error("Intervalli di oggetti PDF sovrapposti: modifica annullata.");
+            edit = item;
+            continue;
+          }
+          let segment = originalSegment;
+          if (typeof item.textValue === "string") {
+            fonts ||= getFontMetadata(page.node.Resources(), page.doc, libs);
+            segment = replaceTextOperand(item,originalSegment,fonts);
+          }
+          copies.push(paintNativeCopy(item,segment));
+        }
+        const unchanged = !edit;
+        edit ||= first;
+        const textEdit = !unchanged && !edit.deleted && typeof edit.textValue === "string";
         if (textEdit) {
           fonts ||= getFontMetadata(page.node.Resources(),page.doc,libs);
           originalSegment = replaceTextOperand(edit,originalSegment,fonts);
@@ -1987,7 +2029,7 @@
         let replacement;
         // Finish earlier subpaths before changing the CTM. An erased final
         // close-and-stroke must not close the preceding open subpath.
-        if (textEdit && !App.isNativePdfObjectTransformed(edit)) replacement = originalSegment;
+        if (unchanged || (textEdit && !App.isNativePdfObjectTransformed(edit))) replacement = originalSegment;
         else if (edit.textSpan) replacement = editTextRun(edit,originalSegment);
         else if (edit.strokePart && edit.deleted) replacement = edit.strokePart === "last" ? "\nS\n" : "\n";
         else if (edit.strokePart) {
@@ -2006,7 +2048,7 @@
           ].join("\n")}\n`;
         }
 
-        chunks.push(source.slice(edit.rangeEnd,tail),replacement);
+        chunks.push(source.slice(edit.rangeEnd,tail),replacement,copies.join(""));
         tail = edit.rangeStart;
         previousStart = edit.rangeStart;
       }

@@ -145,10 +145,11 @@
     }
 
     const nativeObjects = (pageInfo.nativePdfObjects || [])
-      .filter(object => object?.deleted || object?.textValue || App.isNativePdfObjectTransformed?.(object))
+      .filter(object => object?.nativeCopy ? !object.deleted : object?.deleted || object?.textValue || App.isNativePdfObjectTransformed?.(object))
       .map(object => ({
         id: object.id,
         kind: object.kind,
+        nativeCopy: object.nativeCopy,
         deleted: !!object.deleted,
         originalOperator: object.originalOperator,
         joinedStreams: object.joinedStreams,

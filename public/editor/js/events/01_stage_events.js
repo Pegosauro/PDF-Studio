@@ -414,12 +414,15 @@
     App.handleDragMove(event);
   };
 
-  App.onDocumentMouseUp = async function onDocumentMouseUp() {
+  App.onDocumentMouseUp = async function onDocumentMouseUp(event) {
     if (App.state.drag?.type === "textCallout") {
       await App.finishTextCalloutDrag();
       return;
     }
     if (App.state.drag?.type === "nativePdfObjectMove") {
+      if (App.state.drag.copy && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY)) {
+        App.updateNativePdfObjectMove?.(event);
+      }
       await App.finishNativePdfObjectMove?.();
       return;
     }
