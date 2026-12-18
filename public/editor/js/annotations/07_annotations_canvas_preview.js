@@ -232,13 +232,23 @@
     App.withCanvasRotation(ctx, ann, scale, visible, () => {
       const previousAlpha = ctx.globalAlpha;
       ctx.globalAlpha = previousAlpha * (App.clamp?.(Number(ann.opacity ?? 1), 0, 1) ?? 1);
-      ctx.drawImage(
-        image,
-        (ann.x - visible.x) * scale,
-        (ann.y - visible.y) * scale,
-        ann.w * scale,
-        ann.h * scale
-      );
+      const x = (ann.x - visible.x) * scale;
+      const y = (ann.y - visible.y) * scale;
+      const w = ann.w * scale;
+      const h = ann.h * scale;
+      const effects = App.getImageEffects?.(ann);
+      if (effects?.shadow) {
+        const tile = App.getImageShadowTile(ann.w, ann.h);
+        if (tile) ctx.drawImage(tile.canvas, x - tile.pad * scale, y - tile.pad * scale, tile.width * scale, tile.height * scale);
+      }
+      ctx.drawImage(image, x, y, w, h);
+      if (effects?.border) {
+        const t = App.getImageBorderThickness(effects.width, ann.w, ann.h) * scale;
+        ctx.strokeStyle = effects.color;
+        ctx.lineWidth = t;
+        ctx.setLineDash([]);
+        ctx.strokeRect(x + t / 2, y + t / 2, w - t, h - t);
+      }
       ctx.globalAlpha = previousAlpha;
     });
 

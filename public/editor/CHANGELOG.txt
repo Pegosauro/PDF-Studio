@@ -1,3 +1,7 @@
+PDF Studio 3.23.4 - Effetti immagine
+- Ombra e contorno colorato indipendenti in Proprietà, con spessore in punti.
+- Effetti modificabili dopo la riapertura del progetto e mantenuti nelle esportazioni.
+
 PDF Studio 3.23.3 - Tastiera, touch e controlli coerenti
 - Focus contenuto nelle finestre Esporta, conferma e chiusura; ritorno al comando di apertura.
 - Formati esportazione annunciati e selezionabili con frecce, Home e Fine.

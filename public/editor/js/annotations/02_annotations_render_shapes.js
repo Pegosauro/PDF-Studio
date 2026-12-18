@@ -222,6 +222,17 @@
     img.draggable = false;
     node.appendChild(img);
 
+    const effects = App.getImageEffectCSS?.(ann, App.state.zoom);
+    if (effects?.shadow || effects?.border) {
+      // Keep selection handles and the precise hit box independent of effects.
+      node.classList.add("image-with-effects");
+      const layer = document.createElement("span");
+      layer.className = "image-effect-layer";
+      layer.setAttribute("aria-hidden", "true");
+      layer.style.boxShadow = [effects.shadow, effects.border].filter(Boolean).join(", ");
+      node.appendChild(layer);
+    }
+
     App.applyAnnotationRotationStyle?.(node, ann);
     return node;
   };

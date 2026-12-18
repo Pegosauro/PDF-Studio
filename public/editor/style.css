@@ -3263,6 +3263,111 @@ input:disabled {
   background: transparent;
 }
 
+.ann-image.image-with-effects {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+}
+
+.image-effect-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.image-effects {
+  min-inline-size: 0;
+  margin: 4px 0 0;
+  padding: 5px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.image-effects legend {
+  padding: 0 8px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+label.image-effect-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.image-effect-toggle small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.image-effect-toggle + .image-effect-toggle {
+  border-top: 1px solid var(--line);
+}
+
+.image-effects .image-effect-switch {
+  appearance: none;
+  position: relative;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel-hover);
+  cursor: pointer;
+}
+
+.image-effect-switch::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.image-effect-switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.image-effect-switch:checked::before {
+  left: 21px;
+  background: #fff;
+}
+
+.image-effect-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.image-effect-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.image-effect-values input {
+  width: 100%;
+  min-width: 0;
+}
+
+.image-effects :disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
 .ann-image img {
   display: block;
   width: 100%;
