@@ -147,6 +147,9 @@
 
     if (App.state !== state || token !== state.renderToken) return;
 
+    // Place deletion particles in the same frame as the new canvas. Waiting
+    // for the text and annotation layers would make the erased pixels flash.
+    options.onCanvasReady?.();
     App.renderOverlay();
     if (renderedPdfPage && renderedViewport) {
       await Promise.all([

@@ -481,7 +481,7 @@ test("keeps transformed PDF objects in their original paint order", async () => 
   assert.match(after, /0 1 -1 0 315 12 cm/);
 });
 
-async function loadNativeUi(pageInfo, overrides = {}) {
+async function loadNativeUi(pageInfo, overrides = {}, browser = {}, document = undefined) {
   const source = await read("public/editor/js/pdf/08_pdf_native_objects_ui.js");
   const App = {
     state: {
@@ -526,7 +526,8 @@ async function loadNativeUi(pageInfo, overrides = {}) {
     ...overrides,
   };
   const context = {
-    window: { PDFStudio: App },
+    window: { PDFStudio: App, ...browser },
+    document,
     Uint8Array,
     Set,
     Map,
@@ -708,6 +709,7 @@ test("captures deleted pixels before mutation and starts disintegration after th
     assert.equal(options?.preserveCanvas, true);
     assert.equal(pageInfo.nativePdfObjects[0].deleted, true);
     timeline.push("render");
+    options.onCanvasReady();
   };
   App.playNativePdfObjectDisintegration = effect => {
     assert.equal(effect.marker, "captured");
@@ -717,6 +719,72 @@ test("captures deleted pixels before mutation and starts disintegration after th
 
   assert.equal(await App.deleteSelectedNativePdfObject(), true);
   assert.deepEqual(timeline, ["capture", "render", "play"]);
+});
+
+test("fine dust keeps the 24-object cap and respects reduced motion", async () => {
+  const app = await loadNativeUi({});
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(24), true);
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(25), false);
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(1_000_000), false);
+  const reduced = await loadNativeUi({}, {}, {matchMedia: () => ({matches:true})});
+  assert.equal(reduced.shouldAnimateNativePdfObjectDeletion(1), false);
+});
+
+test("one layer disperses only changed ink, cancels stale frames and bounds high zoom", async () => {
+  const page = {width:9000,height:6000,nativePdfViewportTransform:[1,0,0,1,0,0]};
+  let next, layer, removed = 0, reads = 0;
+  const canvas = {width:18000,height:12000,clientWidth:9000,clientHeight:6000};
+  const context = {
+    drawImage() {},
+    getImageData(x,y,w,h) {
+      assert.ok(w*h <= 320000);
+      const data = new Uint8ClampedArray(w*h*4).fill(255);
+      data.set([4,8,16,255],0); // unchanged line underneath
+      if (reads++ % 2 === 0) data.set([58,72,86,255],16);
+      return {data};
+    },
+    createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; },
+    putImageData(frame) { layerPixels = frame.data; }
+  };
+  let layerPixels;
+  const document = {createElement: tag => {
+    assert.equal(tag,"canvas");
+    return {getContext:() => context, style:{}, setAttribute(){}, remove(){ removed++; }};
+  }};
+  const app = await loadNativeUi(page, {
+    els:{canvas,stage:{appendChild(node){ layer = node; }}}
+  }, {
+    requestAnimationFrame(fn) { next = fn; return 1; },
+    cancelAnimationFrame() { next = null; }
+  }, document);
+  const run = width => {
+    const obj = {bboxPdf:{x:0,y:0,w:width,h:width}};
+    const capture = app.captureNativePdfObjectDisintegration([obj,obj],page);
+    assert.equal(app.playNativePdfObjectDisintegration(capture,page),true);
+  };
+  run(40);
+  assert.equal(reads,2);
+  assert.equal(layer.className,"native-pdf-disintegration-layer");
+  const origin = layerPixels.indexOf(58);
+  assert.deepEqual([...layerPixels.filter(x => x !== 0)], [58,72,86,255]);
+  next(0);
+  next(290);
+  assert.notEqual(layerPixels.indexOf(58),origin);
+  assert.ok(layerPixels.includes(58));
+  run(9000);
+  assert.equal(removed,1);
+  next(400);
+  app.state.renderToken = 2;
+  next(430);
+  assert.equal(removed,2);
+  assert.equal(next,null);
+  run(40);
+  next(500);
+  next(1250);
+  assert.equal(removed,3);
+  assert.equal(next,null);
+  context.getImageData = () => { throw Error("unavailable"); };
+  assert.equal(app.captureNativePdfObjectDisintegration([{bboxPdf:{x:1,y:2,w:4,h:3}}],page),null);
 });
 
 test("skips the heavy disintegration and reports real phases for a massive PDF object deletion", async () => {
@@ -992,8 +1060,8 @@ test("loads the native object tool without creating editor annotations", async (
   assert.match(styles, /\.native-pdf-selection-box/);
   assert.match(styles, /\.native-pdf-selection-handle/);
   assert.match(styles, /\.native-pdf-selection-rotate-handle/);
-  assert.match(styles, /\.native-pdf-disintegration-fragment/);
-  assert.match(styles, /@keyframes native-pdf-object-disintegrate/);
+  assert.match(styles, /\.native-pdf-disintegration-layer/);
+  assert.doesNotMatch(styles, /native-pdf-disintegration-fragment/);
   assert.match(stageEvents, /nativePdfObjectResize/);
   assert.match(stageEvents, /nativePdfObjectRotate/);
   assert.doesNotMatch(ui, /native-pdf-object-delete/);

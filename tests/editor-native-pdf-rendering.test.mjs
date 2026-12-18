@@ -155,7 +155,15 @@ test("keeps the current PDF canvas visible until the native-object render is com
   context.window.window = context.window;
   vm.runInNewContext(source, context);
 
-  const pending = App.renderCurrentPage({ preserveCanvas: true });
+  let canvasReady = false;
+  const pending = App.renderCurrentPage({
+    preserveCanvas: true,
+    onCanvasReady() {
+      assert.equal(visibleContext.drawCount, 1);
+      assert.equal(overlayRendered, false);
+      canvasReady = true;
+    }
+  });
   await pdfRenderStarted;
 
   assert.equal(visibleCanvas.width, 640, "the visible frame must not be resized while PDF.js is rendering");
@@ -173,4 +181,5 @@ test("keeps the current PDF canvas visible until the native-object render is com
   assert.equal(visibleContext.drawCount, 1, "the completed frame must be committed atomically");
   assert.equal(classNames.has("is-rendering"), false);
   assert.equal(overlayRendered, true);
+  assert.equal(canvasReady, true);
 });

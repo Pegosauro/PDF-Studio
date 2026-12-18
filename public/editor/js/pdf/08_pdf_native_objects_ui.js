@@ -1399,205 +1399,177 @@
     return new Promise(resolve => setTimeout(resolve, 0));
   };
 
+  // Bound both the readback and the per-frame work, independent of PDF zoom
+  // and image resolution. A selection shares one before/after comparison.
+  const MAX_DUST_SAMPLES = 320000;
+  const MAX_MOVING_PIXELS = 24000;
+  let stopDust;
+
+  function readDustPixels(effect, canvas) {
+    const { scratch, left, top, width, height, cssWidth, cssHeight } = effect;
+    const ctx = scratch.getContext("2d", { willReadFrequently: true });
+    const sx = canvas.width / cssWidth, sy = canvas.height / cssHeight;
+    ctx.globalCompositeOperation = "copy";
+    ctx.drawImage(canvas, left*sx, top*sy, width*sx, height*sy, 0, 0, scratch.width, scratch.height);
+    return ctx.getImageData(0, 0, scratch.width, scratch.height).data;
+  }
+
   App.captureNativePdfObjectDisintegration = function captureNativePdfObjectDisintegration(objects, pageInfo = App.getCurrentPage?.()) {
-    if (typeof document === "undefined" || !pageInfo || !Array.isArray(objects) || !objects.length) return null;
-    if (!App.shouldAnimateNativePdfObjectDeletion?.(objects.length)) return null;
-
+    stopDust?.();
+    if (typeof document === "undefined" || !pageInfo || !App.shouldAnimateNativePdfObjectDeletion(objects?.length)) return null;
     const canvas = App.els?.canvas;
+    const cssWidth = canvas?.clientWidth, cssHeight = canvas?.clientHeight;
     const visible = App.getVisibleRect?.(pageInfo);
-    const zoom = Math.max(0.1, Number(App.state?.zoom) || 1);
-    const cssWidth = canvas?.clientWidth || parseFloat(canvas?.style?.width) || 0;
-    const cssHeight = canvas?.clientHeight || parseFloat(canvas?.style?.height) || 0;
-    if (!canvas || !visible || canvas.width < 1 || canvas.height < 1 || cssWidth < 1 || cssHeight < 1) return null;
+    if (!cssWidth || !cssHeight || !visible || !canvas.width || !canvas.height) return null;
+    const viewport = intersectNativePdfRects(App.getStageWrapPdfRect?.(pageInfo) || visible, visible);
+    if (!viewport) return null;
 
-    const scaleX = canvas.width / cssWidth;
-    const scaleY = canvas.height / cssHeight;
-    const captures = [];
-    const geometries = [];
-
+    let x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity;
     for (const object of objects) {
-      const corners = App.getNativePdfObjectUiCorners?.(pageInfo, object) || [];
-      if (corners.length !== 4) continue;
-      const screenPoints = getNativePdfScreenPoints(corners, visible, zoom);
-      const bounds = getNativePdfScreenBounds(screenPoints);
-      if (!bounds) continue;
-
-      const left = Math.max(0, bounds.x);
-      const top = Math.max(0, bounds.y);
-      const right = Math.min(cssWidth, bounds.x + bounds.w);
-      const bottom = Math.min(cssHeight, bounds.y + bounds.h);
-      const width = right - left;
-      const height = bottom - top;
-      if (width < 1 || height < 1) continue;
-
-      geometries.push({ objectId: object.id, screenPoints, left, top, width, height });
+      const box = intersectNativePdfRects(App.getNativePdfObjectUiBox(pageInfo, object), viewport);
+      if (!box) continue;
+      x = Math.min(x, box.x);
+      y = Math.min(y, box.y);
+      right = Math.max(right, box.x + box.w);
+      bottom = Math.max(bottom, box.y + box.h);
     }
-
-    if (!geometries.length) return null;
-
-    const captureGeometry = geometry => {
-      const { objectId = null, screenPoints = null, left, top, width, height } = geometry;
-
-      const snapshot = document.createElement("canvas");
-      snapshot.width = Math.max(1, Math.ceil(width * scaleX));
-      snapshot.height = Math.max(1, Math.ceil(height * scaleY));
-      const context = snapshot.getContext("2d", { willReadFrequently: true });
-      if (!context) return;
-
-      if (screenPoints) {
-        const localScaleX = snapshot.width / width;
-        const localScaleY = snapshot.height / height;
-        context.save();
-        context.beginPath();
-        screenPoints.forEach((point, index) => {
-          const x = (point.x - left) * localScaleX;
-          const y = (point.y - top) * localScaleY;
-          if (index === 0) context.moveTo(x, y);
-          else context.lineTo(x, y);
-        });
-        context.closePath();
-        context.clip();
-      }
-      context.drawImage(
-        canvas,
-        left * scaleX,
-        top * scaleY,
-        width * scaleX,
-        height * scaleY,
-        0,
-        0,
-        snapshot.width,
-        snapshot.height
-      );
-      if (screenPoints) context.restore();
-      captures.push({ objectId, left, top, width, height, snapshot });
-    };
-
-    if (geometries.length > 16) {
-      const left = Math.min(...geometries.map(geometry => geometry.left));
-      const top = Math.min(...geometries.map(geometry => geometry.top));
-      const right = Math.max(...geometries.map(geometry => geometry.left + geometry.width));
-      const bottom = Math.max(...geometries.map(geometry => geometry.top + geometry.height));
-      captureGeometry({ left, top, width: right - left, height: bottom - top });
-    } else {
-      geometries.forEach(captureGeometry);
+    const zoom = App.state.zoom;
+    const left = Math.max(0, Math.floor((x - visible.x) * zoom) - 2);
+    const top = Math.max(0, Math.floor((y - visible.y) * zoom) - 2);
+    const width = Math.min(cssWidth, Math.ceil((right - visible.x) * zoom) + 2) - left;
+    const height = Math.min(cssHeight, Math.ceil((bottom - visible.y) * zoom) + 2) - top;
+    if (!(width > 0 && height > 0)) return null;
+    const scale = Math.min(1.5, canvas.width/cssWidth, canvas.height/cssHeight,
+      Math.sqrt(MAX_DUST_SAMPLES / (width * height)), 4096 / Math.max(width,height));
+    const scratch = document.createElement("canvas");
+    scratch.width = Math.max(1, Math.floor(width * scale));
+    scratch.height = Math.max(1, Math.floor(height * scale));
+    const effect = { scratch, left, top, width, height, cssWidth, cssHeight, zoom, pageInfo };
+    try {
+      effect.before = readDustPixels(effect, canvas);
+      return effect;
+    } catch {
+      // Canvas readback can be unavailable. Never block a deletion on an effect.
+      return null;
     }
-
-    return captures.length ? { captures, pageId: pageInfo.id } : null;
   };
 
-  App.playNativePdfObjectDisintegration = function playNativePdfObjectDisintegration(effect, pageInfo = App.getCurrentPage?.()) {
-    if (typeof document === "undefined" || !effect?.captures?.length || !pageInfo || effect.pageId !== pageInfo.id) return false;
-    const canvas = App.els?.canvas;
-    const stage = App.els?.stage;
-    const cssWidth = canvas?.clientWidth || parseFloat(canvas?.style?.width) || 0;
-    const cssHeight = canvas?.clientHeight || parseFloat(canvas?.style?.height) || 0;
-    if (!canvas || !stage || canvas.width < 1 || canvas.height < 1 || cssWidth < 1 || cssHeight < 1) return false;
-
-    const scaleX = canvas.width / cssWidth;
-    const scaleY = canvas.height / cssHeight;
-    const layer = document.createElement("div");
+  function animateDust(effect, after) {
+    const { before, scratch, width, height, left, top, pageInfo } = effect;
+    const w = scratch.width, h = scratch.height;
+    const sx = w / width, sy = h / height;
+    // Avoid adding horizontal scrollbars when deleting at the page edge.
+    const padX = Math.floor(Math.min(60, effect.cssWidth - left - width) * sx);
+    const padY = Math.ceil(46 * sy);
+    const layer = document.createElement("canvas");
     layer.className = "native-pdf-disintegration-layer";
     layer.setAttribute("aria-hidden", "true");
-    const totalBudget = 180;
-    const fragmentsPerCapture = Math.max(1, Math.floor(totalBudget / effect.captures.length));
-    let fragmentCount = 0;
-
-    effect.captures.forEach((capture, captureIndex) => {
-      const comparison = document.createElement("canvas");
-      comparison.width = capture.snapshot.width;
-      comparison.height = capture.snapshot.height;
-      const comparisonContext = comparison.getContext("2d", { willReadFrequently: true });
-      const snapshotContext = capture.snapshot.getContext("2d", { willReadFrequently: true });
-      if (!comparisonContext || !snapshotContext) return;
-
-      comparisonContext.drawImage(
-        canvas,
-        capture.left * scaleX,
-        capture.top * scaleY,
-        capture.width * scaleX,
-        capture.height * scaleY,
-        0,
-        0,
-        comparison.width,
-        comparison.height
-      );
-
-      try {
-        const original = snapshotContext.getImageData(0, 0, capture.snapshot.width, capture.snapshot.height);
-        const current = comparisonContext.getImageData(0, 0, comparison.width, comparison.height);
-        for (let offset = 0; offset < original.data.length; offset += 4) {
-          const difference = Math.max(
-            Math.abs(original.data[offset] - current.data[offset]),
-            Math.abs(original.data[offset + 1] - current.data[offset + 1]),
-            Math.abs(original.data[offset + 2] - current.data[offset + 2]),
-            Math.abs(original.data[offset + 3] - current.data[offset + 3])
-          );
-          original.data[offset + 3] = Math.round(original.data[offset + 3] * Math.min(1, difference / 22));
-        }
-        snapshotContext.putImageData(original, 0, 0);
-      } catch {
-        // If pixel comparison is unavailable, the clipped snapshot still provides a graceful dissolve.
-      }
-
-      const aspect = Math.max(0.2, Math.min(5, capture.width / capture.height));
-      const columns = Math.max(1, Math.min(12, Math.round(Math.sqrt(fragmentsPerCapture * aspect))));
-      const rows = Math.max(1, Math.min(12, Math.ceil(fragmentsPerCapture / columns)));
-
-      for (let row = 0; row < rows; row += 1) {
-        for (let column = 0; column < columns; column += 1) {
-          if (fragmentCount >= totalBudget) break;
-          const sourceLeft = Math.floor(column * capture.snapshot.width / columns);
-          const sourceTop = Math.floor(row * capture.snapshot.height / rows);
-          const sourceRight = Math.ceil((column + 1) * capture.snapshot.width / columns);
-          const sourceBottom = Math.ceil((row + 1) * capture.snapshot.height / rows);
-          const sourceWidth = Math.max(1, sourceRight - sourceLeft);
-          const sourceHeight = Math.max(1, sourceBottom - sourceTop);
-          const image = snapshotContext.getImageData(sourceLeft, sourceTop, sourceWidth, sourceHeight);
-          let hasVisiblePixel = false;
-          for (let alpha = 3; alpha < image.data.length; alpha += 16) {
-            if (image.data[alpha] > 8) {
-              hasVisiblePixel = true;
-              break;
-            }
-          }
-          if (!hasVisiblePixel) continue;
-
-          const fragment = document.createElement("canvas");
-          fragment.className = "native-pdf-disintegration-fragment";
-          fragment.width = sourceWidth;
-          fragment.height = sourceHeight;
-          fragment.getContext("2d")?.putImageData(image, 0, 0);
-          const cssLeft = capture.left + column * capture.width / columns;
-          const cssTop = capture.top + row * capture.height / rows;
-          const cssFragmentWidth = capture.width / columns;
-          const cssFragmentHeight = capture.height / rows;
-          fragment.style.left = `${cssLeft}px`;
-          fragment.style.top = `${cssTop}px`;
-          fragment.style.width = `${cssFragmentWidth}px`;
-          fragment.style.height = `${cssFragmentHeight}px`;
-
-          const seed = (captureIndex + 1) * 97 + row * 31 + column * 53;
-          fragment.style.setProperty("--dust-x", `${14 + seed % 48}px`);
-          fragment.style.setProperty("--dust-y", `${-48 + seed % 38}px`);
-          fragment.style.setProperty("--dust-rotation", `${-38 + seed % 77}deg`);
-          fragment.style.setProperty("--dust-delay", `${seed % 8 * 14}ms`);
-          fragment.style.setProperty("--dust-duration", `${520 + seed % 130}ms`);
-          layer.appendChild(fragment);
-          fragmentCount += 1;
-        }
-      }
+    layer.width = w + padX;
+    layer.height = h + padY;
+    Object.assign(layer.style, {
+      left: left + "px", top: (top - padY/sy) + "px",
+      width: layer.width/sx + "px", height: layer.height/sy + "px"
     });
+    const ctx = layer.getContext("2d");
+    const frame = ctx.createImageData(layer.width, layer.height);
+    const pixels = new Uint32Array(frame.data.buffer);
+    const colors = new Uint32Array(before.buffer, before.byteOffset, w*h);
+    const stride = layer.width;
+    // Store the original silhouette in layer coordinates, with a different
+    // release time for each pixel. This keeps fine edges even on dense images.
+    const ink = new Uint32Array(pixels.length);
+    const delays = new Uint8Array(pixels.length);
+    const changed = new Uint32Array(w*h);
+    let count = 0;
+    for (let i = 0; i < before.length; i += 4) {
+      const difference = Math.max(Math.abs(before[i] - after[i]), Math.abs(before[i+1] - after[i+1]),
+        Math.abs(before[i+2] - after[i+2]), Math.abs(before[i+3] - after[i+3]));
+      if (difference < 3 || !before[i+3]) continue;
+      if (difference < 22) before[i+3] *= difference / 22;
+      const src = i / 4;
+      const x = src % w;
+      const origin = (padY + Math.floor(src / w))*stride + x;
+      ink[origin] = colors[src];
+      const hash = Math.imul(origin + 1, 0x9e3779b1);
+      delays[origin] = 146*x/w + ((hash ^ (hash >>> 16)) & 63);
+      changed[count++] = origin;
+    }
+    if (!count) return false;
 
-    if (!fragmentCount) return false;
-    stage.appendChild(layer);
-    void layer.offsetWidth;
-    layer.classList.add("is-active");
-    const removeLayer = () => layer.remove();
-    const lastFragment = layer.lastElementChild;
-    lastFragment?.addEventListener?.("animationend", removeLayer, { once: true });
-    window.setTimeout?.(removeLayer, 900);
+    // Thin dense fills by jittered sampling. Extra pixels dissolve in place.
+    const movingCount = Math.min(count, MAX_MOVING_PIXELS);
+    const moving = new Uint32Array(movingCount);
+    const opacity = new Uint8ClampedArray(ink.buffer);
+    for (let i = 0; i < movingCount; i++) {
+      const jitter = (Math.imul(i + 1, 0x85ebca6b) >>> 0) / 4294967296;
+      moving[i] = changed[Math.floor((i + jitter) * count / movingCount)];
+    }
+    const token = App.state.renderToken;
+    let handle, start;
+    const stop = () => {
+      window.cancelAnimationFrame?.(handle);
+      layer.remove();
+      if (stopDust === stop) stopDust = null;
+    };
+    function draw(elapsed) {
+      pixels.fill(0);
+      if (elapsed < 210) {
+        for (let i = 0; i < count; i++) {
+          const index = changed[i];
+          if (delays[index] > elapsed) pixels[index] = ink[index];
+        }
+      }
+      for (let j = 0; j < movingCount; j++) {
+        const index = moving[j];
+        const age = elapsed - delays[index];
+        if (age <= 0) continue;
+        // Mix adjacent positions independently, even on long horizontal lines.
+        let seed = Math.imul(index + 1, 0x9e3779b1);
+        seed = Math.imul(seed ^ (seed >>> 16), 0x85ebca6b);
+        seed ^= seed >>> 13;
+        const t = age / (360 + ((seed >>> 7) & 127));
+        if (t >= 1) continue;
+        const drift = t * (2-t);
+        const dx = (10 + ((seed >>> 14) & 63) * .78) * drift;
+        const dy = (6 + (seed >>> 26) * .61) * t + ((seed >>> 20) & 31) * t * (1-t);
+        const shift = Math.round(dx * sx);
+        if (index % stride + shift >= stride) continue;
+        const dst = index - Math.round(dy * sy) * stride + shift;
+        pixels[dst] = ink[index];
+        frame.data[dst*4 + 3] = opacity[index*4 + 3] * (1-t*t);
+      }
+      ctx.putImageData(frame, 0, 0);
+    }
+    function tick(now) {
+      if (start === undefined) start = now;
+      if (now - start >= 710 || token !== App.state.renderToken || pageInfo !== App.getCurrentPage?.() ||
+          App.state.zoom !== effect.zoom || document.hidden) return stop();
+      try {
+        if (now > start) draw(now - start);
+      } catch {
+        return stop();
+      }
+      handle = window.requestAnimationFrame(tick);
+    }
+    pixels.set(ink);
+    ctx.putImageData(frame, 0, 0);
+    App.els.stage.appendChild(layer);
+    stopDust = stop;
+    handle = window.requestAnimationFrame(tick);
     return true;
+  }
+
+  App.playNativePdfObjectDisintegration = function playNativePdfObjectDisintegration(effect, pageInfo = App.getCurrentPage?.()) {
+    const canvas = App.els?.canvas;
+    if (!effect || !canvas || pageInfo !== effect.pageInfo || pageInfo !== App.getCurrentPage?.() ||
+        !App.els?.stage || effect.zoom !== App.state.zoom || canvas?.clientWidth !== effect.cssWidth ||
+        canvas.clientHeight !== effect.cssHeight || typeof window.requestAnimationFrame !== "function") return false;
+    try {
+      return animateDust(effect, readDustPixels(effect, canvas));
+    } catch {
+      stopDust?.();
+      return false;
+    }
   };
 
   App.deleteSelectedNativePdfObject = async function deleteSelectedNativePdfObject() {
@@ -1642,9 +1614,11 @@
       App.renderOverlay?.();
       App.updateNativePdfDeleteProgress?.("Preparazione pagina in background", 2);
       if (!useDisintegration) await App.yieldNativePdfDeleteUi?.();
-      await App.renderCurrentPage?.({ preserveCanvas: true });
+      await App.renderCurrentPage?.({
+        preserveCanvas: true,
+        onCanvasReady: disintegration ? () => App.playNativePdfObjectDisintegration(disintegration, pageInfo) : undefined
+      });
       if (App.getCurrentPage?.() !== pageInfo) return true;
-      App.playNativePdfObjectDisintegration?.(disintegration, pageInfo);
       App.queueThumbRender?.(App.state.selectedPageIndex, 30);
       App.setStatus?.(count > 1
         ? `${count} oggetti eliminati dai content stream del PDF originale`
