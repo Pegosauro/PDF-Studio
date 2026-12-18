@@ -122,6 +122,10 @@
     }
   }
 
+  App.nativeClipboardBytes = async clip => new Uint8Array(await requestWithCachedSource("clipboard",clip,{
+    objects:clip.objects,viewport:clip.viewport,box:clip.box
+  }));
+
   App.readNativePdfTextFieldResponsive = (pageInfo,object) =>
     requestWithCachedSource("textField",pageInfo,{object});
 

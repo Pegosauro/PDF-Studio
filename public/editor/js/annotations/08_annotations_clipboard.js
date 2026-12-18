@@ -132,6 +132,7 @@
   };
 
   App.pasteAnnotation = async function pasteAnnotation() {
+    if (App.state.clipboard?.type === "pdfstudio-native") return App.pasteNativePdfSelection();
     const pageInfo = App.getCurrentPage();
     if (!pageInfo || !App.hasInternalClipboardAnnotations?.()) return false;
 

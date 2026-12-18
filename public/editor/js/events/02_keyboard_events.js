@@ -9,6 +9,14 @@
     window.addEventListener("keyup", App.onWindowKeyUp);
     window.addEventListener("blur", () => App.deactivateSpacePan?.({ force: true }));
     window.addEventListener("paste", App.onWindowPaste);
+    // A real browser copy (selected characters or an input) supersedes
+    // internal objects, including the clipboard shared between PDF tabs.
+    const clearInternal = () => {
+      App.state.clipboard = null;
+      if (App.documents?.shared) App.documents.shared.clipboard = null;
+    };
+    document.addEventListener("copy", clearInternal, true);
+    document.addEventListener("cut", clearInternal, true);
     document.addEventListener("pointerdown", App.deactivatePagePreviewSelection, true);
   };
 
@@ -201,14 +209,20 @@
       await App.deleteSelectedAnnotation();
     }
 
+    if (!isEditing && (event.ctrlKey || event.metaKey) && ["c","v"].includes(event.key.toLowerCase()) &&
+        App.isModalDialogActive?.()) return;
+
     if (!isEditing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "c") {
       if (App.hasNativePdfTextSelection?.()) return;
       event.preventDefault();
-      App.copySelectedAnnotation();
+      if (!App.copyNativePdfSelection?.()) App.copySelectedAnnotation();
     }
 
     if (!isEditing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
-      if (App.hasInternalClipboardAnnotations?.()) {
+      if (App.state.clipboard?.type === "pdfstudio-native") {
+        event.preventDefault();
+        await App.pasteNativePdfSelection();
+      } else if (App.hasInternalClipboardAnnotations?.()) {
         event.preventDefault();
         await App.pasteAnnotation();
       }

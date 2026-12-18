@@ -898,7 +898,9 @@
   };
 
   App.exportImage = async function exportImage(page, ann, pageHeight, doc) {
-    const embedded = await App.getEmbeddedPdfImage(doc, ann);
+    const embedded = ann.pdfFragment
+      ? (await doc.embedPdf(App.base64ToUint8(ann.pdfFragment)))[0]
+      : await App.getEmbeddedPdfImage(doc, ann);
     if (!embedded) return;
 
     const opacity = App.exportOpacity(ann.opacity, 1);
@@ -921,10 +923,9 @@
       }
     }
 
-    page.drawImage(embedded, {
-      ...App.getExportImageRotationOptions(ann, pageHeight),
-      opacity
-    });
+    const placement = {...App.getExportImageRotationOptions(ann, pageHeight), opacity};
+    if (ann.pdfFragment) page.drawPage(embedded, placement);
+    else page.drawImage(embedded, placement);
 
     if (effects?.border && opacity > 0) {
       const t = App.getImageBorderThickness(effects.width, ann.w, ann.h);

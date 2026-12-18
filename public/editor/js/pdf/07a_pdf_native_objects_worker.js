@@ -62,6 +62,13 @@ self.addEventListener("message", async event => {
     const doc = await loadSource(bytes, type === "render");
     self.PDFStudio.assertNativePdfUnprotected(doc);
 
+    if (type === "clipboard") {
+      const {objects,viewport,box} = event.data;
+      const pdf = await self.PDFStudio.buildNativeClipboardPdf(doc,pageIndex,objects,viewport,box);
+      self.postMessage({requestId,type,result:pdf.buffer},[pdf.buffer]);
+      return;
+    }
+
     if (type === "textField") {
       const result = self.PDFStudio.readNativePdfTextField(doc,pageIndex,event.data.object);
       self.postMessage({requestId,type,result});

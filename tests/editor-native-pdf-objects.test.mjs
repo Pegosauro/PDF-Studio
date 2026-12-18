@@ -1523,3 +1523,126 @@ test("cancelled text drags and protected pages cannot create a copy",async()=>{
   assert.equal(app.state.tool,"select");
   assert.equal(page.nativePdfObjects.length,0);
 });
+
+test("Ctrl+C snapshots selected PDF objects and Ctrl+V can paste repeatedly after deletion",async()=>{
+  const engine=await loadNativeEngine();
+  const doc=await drawingDocument("BT /F 12 Tf 25 240 Td (Before) Tj ET 50 190 30 25 re f");
+  const {objects}=engine.inspectNativePdfPageInDocument(doc);
+  const page={id:"p",sourceBytes:await doc.save(),nativePdfObjects:objects,
+    nativePdfViewportTransform:[1,0,0,-1,0,300],annotations:[]};
+  const document={querySelector:()=>null};
+  const app=await loadNativeUi(page,engine,{},document);
+  const window={PDFStudio:app};
+  for (const file of ["annotations/08_annotations_clipboard","events/02_keyboard_events"]) {
+    vm.runInNewContext(await read("public/editor/js/"+file+".js"),{window,document,structuredClone});
+  }
+  app.els.settingsPanel={classList:{contains:()=>true}};
+  app.prepareNativePdfObjectsForPage=async()=>true;
+  app.setTool=tool=>{app.state.tool=tool;};
+  const press=async key=>{
+    let prevented=false;
+    await app.onWindowKeyDown({key,ctrlKey:true,preventDefault(){prevented=true;}});
+    return prevented;
+  };
+  objects.forEach(o=>{o.nativePdfGroupId="old";});
+  objects[0].textValue="Edited";
+  app.setNativePdfObjectSelection([objects[0].id]);
+  assert.equal(await press("c"),true);
+  objects[0].textValue="Later";
+  objects.forEach(o=>{o.deleted=true;});
+  app.clearNativePdfObjectSelection(false);
+  app.state.tool="select";
+  assert.equal(await press("v"),true);
+  assert.equal(await press("v"),true);
+  const [a,b,c,d]=page.nativePdfObjects.slice(2);
+  assert.equal(a.textValue,"Edited");
+  assert.equal(a.nativePdfGroupId,b.nativePdfGroupId);
+  assert.notEqual(a.nativePdfGroupId,c.nativePdfGroupId);
+  assert.equal(a.txPdf,15);
+  assert.equal(d.txPdf,30);
+  assert.deepEqual([...app.getSelectedNativePdfObjectIds()],[c.id,d.id]);
+  engine.applyNativePdfObjectsToDocument(doc,0,page.nativePdfObjects);
+  const saved=await PDFLib.PDFDocument.load(await doc.save());
+  const result=engine.inspectNativePdfPageInDocument(saved).objects;
+  assert.equal(result.length,4);
+  for (const text of result.filter(o=>o.kind==="text")) {
+    assert.equal(engine.readNativePdfTextField(saved,0,text).original,"Edited");
+  }
+  app.hasNativePdfTextSelection=()=>true;
+  assert.equal(await press("c"),false);
+  document.activeElement={tagName:"INPUT"};
+  assert.equal(await press("v"),false);
+});
+
+test("transfer between PDF pages includes just the chosen text, preserves font and supports multiple TJ runs",async()=>{
+  const app=await loadNativeEngine();
+  const doc=await drawingDocument("BT /F 14 Tf 50 350 Td [(ONE) -4000 (TWO) -4000 (THREE)] TJ ET 20 30 150 60 re f");
+  const {objects}=app.inspectNativePdfPageInDocument(doc);
+  const selected=[objects[0],objects[2]];
+  const bytes=await app.buildNativeClipboardPdf(doc,0,selected,[1,0,0,-1,0,500],{x:45,y:120,w:300,h:80});
+  const saved=await PDFLib.PDFDocument.load(bytes);
+  const result=app.inspectNativePdfPageInDocument(saved).objects;
+  assert.deepEqual([...result.map(o=>app.readNativePdfTextField(saved,0,o).original)],["ONE","THREE"]);
+  assert.doesNotMatch(decodePageContent(saved),/TWO|150 60 re/);
+  assert.equal(app.readNativePdfTextField(saved,0,result[0]).name,"Helvetica");
+  assert.equal(result[1].bboxPdf.h,objects[2].bboxPdf.h);
+  assert.equal(saved.getPage(0).getWidth(),300);
+});
+
+test("transferred PDF blocks preserve selected images and vectors and omit unselected images",async()=>{
+  const app=await loadNativeEngine();
+  const doc=await PDFLib.PDFDocument.load(await createFixture());
+  const {objects}=app.inspectNativePdfPageInDocument(doc);
+  for (const includeImage of [false,true]) {
+    const selection=objects.filter(o=>o.kind==="vector" || (includeImage && o.kind==="image"));
+    const bytes=await app.buildNativeClipboardPdf(doc,0,selection,[1,0,0,-1,0,300],{x:0,y:0,w:420,h:300});
+    const saved=await PDFLib.PDFDocument.load(bytes);
+    const result=app.inspectNativePdfPageInDocument(saved).objects;
+    assert.equal(result.length,selection.length);
+    assert.ok(result.some(o=>o.kind==="vector"));
+    assert.equal(result.some(o=>o.kind==="image"),includeImage);
+    const resources=saved.getPage(0).node.Resources();
+    assert.equal(resources.has(PDFLib.PDFName.of("XObject")),includeImage);
+  }
+});
+
+test("cross-page paste reuses its preview, exports an embedded PDF and respects protection",async()=>{
+  const engine=await loadNativeEngine();
+  const doc=await drawingDocument("BT /F 12 Tf 25 300 Td (ABC) Tj ET");
+  const objects=engine.inspectNativePdfPageInDocument(doc).objects;
+  const source={id:"source",nativePdfViewportTransform:[1,0,0,-1,0,500],sourceBytes:await doc.save(),nativePdfObjects:objects};
+  let current=source, renders=0;
+  const pdfjsLib={getDocument:()=>({promise:Promise.resolve({
+    getPage:async()=>({getViewport:()=>({width:60,height:30}),render:()=>{renders++;return {promise:Promise.resolve()};}}),
+    destroy:async()=>{}
+  })})};
+  const document={createElement:()=>({getContext:()=>({}),toDataURL:()=>"data:image/png;base64,preview"})};
+  const app=await loadNativeUi(source,{
+    ...engine,getCurrentPage:()=>current,deepClonePlain:structuredClone,
+    setTool:tool=>{app.state.tool=tool;},
+    nativeClipboardBytes:clip=>engine.buildNativeClipboardPdf(doc,0,clip.objects,clip.viewport,clip.box),
+    uint8ToBase64:bytes=>Buffer.from(bytes).toString("base64"),
+    base64ToUint8:value=>new Uint8Array(Buffer.from(value,"base64")),
+    isNativePdfProtected:page=>page.blocked
+  },{pdfjsLib},document);
+  app.setNativePdfObjectSelection([objects[0].id]);
+  assert.ok(app.copyNativePdfSelection());
+  current={id:"other",blocked:true,annotations:[]};
+  assert.equal(await app.pasteNativePdfSelection(),false);
+  assert.equal(current.annotations.length,0);
+  current.blocked=false;
+  assert.ok(await app.pasteNativePdfSelection());
+  assert.ok(await app.pasteNativePdfSelection());
+  const [a,b]=current.annotations;
+  assert.equal(renders,1);
+  assert.ok(a.pdfFragment);
+  assert.notEqual(a.x,b.x);
+  vm.runInNewContext(await read("public/editor/js/pdf/03_pdf_export_annotations.js"),{window:{PDFStudio:app}});
+  const out=await PDFLib.PDFDocument.create();
+  const target=out.addPage([420,300]);
+  await app.exportImage(target,a,300,out);
+  const saved=await PDFLib.PDFDocument.load(await out.save());
+  const [block]=engine.inspectNativePdfPageInDocument(saved).objects;
+  assert.equal(block.kind,"text");
+  assert.match(block.originalOperator,/Do$/);
+});

@@ -1111,43 +1111,154 @@
         App.renderOverlay?.();
         return false;
       }
-      const matrix = App.transformNativeViewportMatrixToPdf(pageInfo,[1,0,0,1,dx,dy]);
-      const batch = "pdf-copy-"+App.uid()+"-"+pageInfo.nativePdfObjects.length;
-      const groups = new Map();
-      const copies = drag.originals.map(({id,transformPdf},index) => {
-        const source = lookup.get(id);
-        const copy = {...source,id:batch+"-"+index,nativeCopy:true};
-        const group = source.nativePdfGroupId;
-        if (group) {
-          if (!groups.has(group)) groups.set(group,batch+"-group-"+groups.size);
-          copy.nativePdfGroupId = groups.get(group);
-        }
-        setNativePdfObjectTransform(copy,multiplyNativePdfMatrices(matrix,transformPdf));
-        return copy;
-      });
-      App.pushHistory?.("copia oggetti PDF",{pageOnly:true});
-      pageInfo.nativePdfObjects = pageInfo.nativePdfObjects.concat(copies);
-      pageInfo.nativePdfObjectsTotalDetected = pageInfo.nativePdfObjects.length;
-      App.setNativePdfObjectSelection(copies.map(o=>o.id),{render:false,expandGroups:false});
+      insertNativeCopies(pageInfo,drag.ids.map(id=>lookup.get(id)),dx,dy);
     }
     if (!drag.moved) {
       App.renderOverlay?.();
       return true;
     }
 
+    return finishNativePlacement(pageInfo,drag.ids.length,drag.copy);
+  };
+
+  function insertNativeCopies(pageInfo,sources,dx,dy) {
+    const matrix = App.transformNativeViewportMatrixToPdf(pageInfo,[1,0,0,1,dx,dy]);
+    const batch = "pdf-copy-"+App.uid()+"-"+pageInfo.nativePdfObjects.length;
+    const groups = new Map();
+    const copies = sources.map((source,index) => {
+      const copy = {...source,id:batch+"-"+index,nativeCopy:true};
+      const group = source.nativePdfGroupId;
+      if (group) {
+        if (!groups.has(group)) groups.set(group,batch+"-group-"+groups.size);
+        copy.nativePdfGroupId = groups.get(group);
+      }
+      setNativePdfObjectTransform(copy,multiplyNativePdfMatrices(matrix,getNativePdfObjectTransform(source)));
+      return copy;
+    });
+    App.pushHistory?.("copia oggetti PDF",{pageOnly:true});
+    pageInfo.nativePdfObjects = pageInfo.nativePdfObjects.concat(copies);
+    pageInfo.nativePdfObjectsTotalDetected = pageInfo.nativePdfObjects.length;
+    App.setNativePdfObjectSelection(copies.map(o=>o.id),{render:false,expandGroups:false});
+  }
+
+  async function finishNativePlacement(pageInfo,count,copy) {
     App.cancelPendingNativePdfObjectRender?.();
     App.invalidateNativePdfObjectCache?.(pageInfo);
     App.invalidateNativePdfObjectSpatialIndex?.(pageInfo);
     App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
-    const count = Array.isArray(drag.ids) ? drag.ids.length : 1;
-    App.markPageDirty?.(App.state.selectedPageIndex, { reason: drag.copy ? "oggetti PDF copiati" : count > 1 ? "oggetti PDF originali spostati" : "oggetto PDF originale spostato" });
+    App.markPageDirty?.(App.state.selectedPageIndex, { reason: copy ? "oggetti PDF copiati" : count > 1 ? "oggetti PDF originali spostati" : "oggetto PDF originale spostato" });
     App.queueRenderOverlay?.();
     await App.renderCurrentPage?.({ preserveCanvas: true });
+    if (App.getCurrentPage?.() !== pageInfo) return true;
     App.queueThumbRender?.(App.state.selectedPageIndex, 30);
-    App.setStatus?.(drag.copy ? (count===1 ? "Oggetto PDF copiato" : count+" oggetti PDF copiati") : count > 1
+    App.setStatus?.(copy ? (count===1 ? "Oggetto PDF copiato" : count+" oggetti PDF copiati") : count > 1
       ? `${count} oggetti spostati nei content stream del PDF originale`
       : "Oggetto spostato nel content stream del PDF originale");
     return true;
+  }
+
+  App.copyNativePdfSelection = function() {
+    const page = App.getCurrentPage?.();
+    if (App.state.tool !== "pdf-object" || !page?.sourceBytes || App.isNativePdfProtected?.(page)) return false;
+    const selection = App.getSelectedNativePdfObjects(page);
+    if (!selection.length) return false;
+    const box = App.getNativePdfSelectionBounds(page,selection);
+    if (!box) return false;
+    // Keep an immutable snapshot, not IDs pointing at objects that might
+    // be moved, edited or deleted before the next paste.
+    App.state.clipboard = {
+      type:"pdfstudio-native", sourceBytes:page.sourceBytes, sourceId:App.getPdfSourceKey?.(page) || page.sourceId,
+      sourcePageIndex:page.sourcePageIndex || 0, pageId:page.id, box,
+      viewport:[...page.nativePdfViewportTransform], objects:App.deepClonePlain(selection),
+      pastes:0
+    };
+    App.setStatus?.(selection.length===1 ? "Oggetto PDF copiato" : selection.length+" oggetti PDF copiati");
+    return true;
+  };
+
+  function pasteOffset(page,clip) {
+    const visible = App.getVisibleRect(page);
+    const windowBox = App.getStageWrapPdfRect?.(page);
+    const area = (windowBox && intersectNativePdfRects(visible,windowBox)) || visible;
+    const step = 15*(1+clip.pastes%8);
+    const bounds = App.getNativePdfSelectionBounds(page,clip.objects);
+    const shift = (origin,size,start,length) => {
+      if (size>=length) return start-origin;
+      const end = start+length-size;
+      if (origin+size<start || origin>start+length) return start+(length-size)/2-origin;
+      if (origin+step<=end) return Math.max(start-origin,step);
+      return Math.max(start-origin,Math.min(end-origin,-step));
+    };
+    return {dx:shift(bounds.x,bounds.w,area.x,area.w),dy:shift(bounds.y,bounds.h,area.y,area.h)};
+  }
+
+  const clipboardBlocks = new WeakMap();
+  async function makeClipboardBlock(clip) {
+    const bytes = await App.nativeClipboardBytes(clip);
+    const pdf = await window.pdfjsLib.getDocument({data:bytes.slice()}).promise;
+    try {
+      const first = await pdf.getPage(1);
+      const {w,h} = clip.box;
+      // Only the interactive preview is a bitmap. Export embeds the PDF
+      // itself, keeping its fonts, text and paths at every zoom level.
+      const scale = Math.min(3,4096/Math.max(w,h),Math.sqrt(6000000/(w*h)));
+      const viewport = first.getViewport({scale});
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await first.render({canvasContext:canvas.getContext("2d"),viewport,background:"rgba(0,0,0,0)"}).promise;
+      return {type:"image",name:"Selezione PDF",mime:"image/png",src:canvas.toDataURL("image/png"),
+        naturalWidth:canvas.width,naturalHeight:canvas.height,pdfFragment:App.uint8ToBase64(bytes),
+        opacity:1,keepAspect:true,rotation:0};
+    } finally { await pdf.destroy(); }
+  }
+
+  App.pasteNativePdfSelection = async function() {
+    const page = App.getCurrentPage?.();
+    const clip = App.state.clipboard;
+    if (!page || clip?.type!=="pdfstudio-native" || App.state.drag) return false;
+    const active = () => App.getCurrentPage?.()===page && App.state.clipboard===clip;
+    try {
+      if (!page.blank && (App.isNativePdfProtected?.(page) || await App.ensureNativePdfProtection?.(page))) {
+        throw new Error("Non è possibile incollare oggetti originali in un PDF protetto.");
+      }
+      if (!active()) return false;
+      if (page.sourceBytes===clip.sourceBytes && (page.sourcePageIndex || 0)===clip.sourcePageIndex) {
+        await App.prepareNativePdfObjectsForPage(page,{silent:true});
+        if (!active()) return false;
+        const {dx,dy} = pasteOffset(page,clip);
+        clip.pastes++;
+        if (App.state.tool!=="pdf-object") App.setTool("pdf-object");
+        insertNativeCopies(page,clip.objects,dx,dy);
+        await finishNativePlacement(page,clip.objects.length,true);
+      } else {
+        App.setStatus?.("Preparazione della selezione PDF…");
+        if (!clipboardBlocks.has(clip)) clipboardBlocks.set(clip,makeClipboardBlock(clip));
+        const block = await clipboardBlocks.get(clip);
+        if (!active()) return false;
+        const area = App.getVisibleRect(page);
+        const scale = Math.min(1,area.w/clip.box.w,area.h/clip.box.h);
+        const w = clip.box.w*scale, h = clip.box.h*scale;
+        if (clip.pageId!==page.id) clip.pastes=0;
+        clip.pageId=page.id;
+        const step = 15*(clip.pastes++%8);
+        const x = area.x+Math.min(area.w-w,(area.w-w)/2+step);
+        const y = area.y+Math.min(area.h-h,(area.h-h)/2+step);
+        const ann = {...block,id:App.uid(),x,y,w,h};
+        App.pushHistory?.("incolla selezione PDF",{pageOnly:true});
+        (page.annotations ||= []).push(ann);
+        App.setTool("select");
+        App.selectAnnotations?.([ann.id]);
+        App.markPageDirty?.(App.state.selectedPageIndex,{reason:"selezione PDF incollata"});
+        App.queueThumbRender?.(App.state.selectedPageIndex,30);
+        App.setStatus?.("Selezione incollata come blocco PDF");
+      }
+      return true;
+    } catch (error) {
+      clipboardBlocks.delete(clip);
+      if (active()) App.showToast?.(error.message || "Impossibile incollare la selezione PDF.","warning");
+      return false;
+    }
   };
 
   App.resizeNativePdfSelectionBounds = function resizeNativePdfSelectionBounds(original, mode, dx, dy, preserveAspect = false) {
@@ -1942,7 +2053,7 @@
           : "Le maniglie modificano direttamente questo elemento nel content stream originale.";
     }
 
-    if (count && App.els?.nativePdfSelectionHint) App.els.nativePdfSelectionHint.textContent += " Ctrl + trascina per copiare.";
+    if (count && App.els?.nativePdfSelectionHint) App.els.nativePdfSelectionHint.textContent += " Ctrl + trascina oppure Ctrl+C e Ctrl+V per copiare.";
     const editButton = App.els?.nativePdfEditBtn;
     const groupButton = App.els?.nativePdfGroupBtn;
     const deleteButton = App.els?.nativePdfDeleteBtn;

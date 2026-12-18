@@ -1953,6 +1953,88 @@
       copy.strokePart === "inner" ? "S" : "", "Q", ""].join("\n");
   }
 
+  // Page-local resource names and byte ranges cannot be applied to another
+  // page. Replay only the state leading to each selected range, and paint
+  // the snapshot into a new, tightly bounded one-page PDF.
+  App.buildNativeClipboardPdf = async function(doc,pageIndex,objects,viewport,box) {
+    App.assertNativePdfUnprotected(doc);
+    const libs = window.PDFLib || App.libs;
+    const page = doc.getPage(pageIndex);
+    const streams = getPageContentStreams(page,libs);
+    const resources = page.node.Resources();
+    const parts = objects.flatMap(object => object.vectorParts
+      ? object.vectorParts.map(part=>({...object,...part})) : [object])
+      .sort((a,b)=>a.rangeStart-b.rangeStart);
+    if (!parts.length || !(box.w>0 && box.h>0) || (streams.length>1 && !parts.every(o=>o.joinedStreams))) {
+      throw new Error("Selezione non trasferibile su un’altra pagina.");
+    }
+    const source = streams.map(s=>pdfBytesToString(s.bytes)).join("\n");
+    const {operators,unsupported} = App.tokenizeNativePdfContent(source);
+    if (unsupported) throw new Error("Flusso PDF non supportato.");
+    const matrix = App.multiplyPdfMatrices([1,0,0,-1,-box.x,box.y+box.h],viewport);
+    const lines = ["q",matrix.map(formatPdfNumber).join(" ")+" cm"];
+    const state = new Set("q Q cm w J j M d ri i gs CS cs SC SCN sc scn G g RG rg K k BT ET Tc Tw Tz TL Tf Tr Ts Td TD Tm T*".split(" "));
+    let next=0, depth=0, inText=false, fonts, path=[];
+    for (const op of operators) {
+      if (next===parts.length) break;
+      // TJ arrays may contain several separate selectable text runs.
+      while (next<parts.length && parts[next].rangeStart<op.end) {
+        const part = parts[next++];
+        let body = source.slice(part.rangeStart,part.rangeEnd);
+        if (part.rangeStart<op.start || part.streamLength!==source.length ||
+            fingerprintSource(body)!==part.segmentFingerprint) throw new Error("Oggetto PDF non più disponibile.");
+        if (typeof part.textValue==="string") {
+          fonts ||= getFontMetadata(resources,doc,libs);
+          body = replaceTextOperand(part,body,fonts);
+        }
+        const paint = paintNativeCopy(part,body);
+        lines.push(part.textSpan?.startsInArray ? "["+paint+"] TJ" : paint);
+      }
+      const raw = source.slice(op.start,op.end);
+      if (state.has(op.name)) {
+        lines.push(raw);
+        if (op.name==="q") depth++;
+        if (op.name==="Q") depth--;
+        if (op.name==="BT") inText=true;
+        if (op.name==="ET") inText=false;
+      } else if (op.name==="'" || op.name==='"') {
+        lines.push(removeTextPaintPreservingState(raw));
+      } else if (PATH_BUILD_OPERATORS.has(op.name)) path.push(raw);
+      else if (op.name==="W" || op.name==="W*") lines.push(path.join("\n"),op.name,"n");
+      else if (PATH_PAINT_OPERATORS.has(op.name) || op.name==="n") path=[];
+    }
+    if (next!==parts.length || depth<0) throw new Error("Selezione PDF incompleta.");
+    if (inText) lines.push("ET");
+    lines.push("Q\n".repeat(depth+1));
+    const content = lines.join("\n");
+    const parsed = App.tokenizeNativePdfContent(content);
+    if (parsed.unsupported) throw new Error("Impossibile trasferire la selezione.");
+    const out = await libs.PDFDocument.create();
+    const target = out.addPage();
+    target.setSize(box.w,box.h);
+    const copier = libs.PDFObjectCopier.for(doc.context,out.context);
+    const used = out.context.obj({});
+    const categories = new Map(Object.entries({
+      Tf:"Font",Do:"XObject",gs:"ExtGState",CS:"ColorSpace",cs:"ColorSpace",
+      sh:"Shading",SCN:"Pattern",scn:"Pattern",BDC:"Properties"
+    }));
+    for (const op of parsed.operators) {
+      const category = categories.get(op.name);
+      if (!category) continue;
+      const name = op.operands.at(op.name==="Tf" ? -2 : -1)?.raw;
+      if (!name?.startsWith("/")) continue;
+      const key = libs.PDFName.of(name.slice(1));
+      const resource = getDictionaryEntry(resources,category,libs)?.get(key);
+      if (!resource) continue;
+      const type = libs.PDFName.of(category);
+      if (!used.has(type)) used.set(type,out.context.obj({}));
+      if (!used.get(type).has(key)) used.get(type).set(key,copier.copy(resource));
+    }
+    target.node.set(libs.PDFName.of("Resources"),used);
+    target.node.set(libs.PDFName.of("Contents"),out.context.register(out.context.flateStream(pdfStringToBytes(content))));
+    return out.save({updateFieldAppearances:false});
+  };
+
   App.applyNativePdfObjectsToDocument = function applyNativePdfObjectsToDocument(doc, pageIndex, nativeObjects = []) {
     const libs = App.libs;
     App.assertNativePdfUnprotected(doc);
