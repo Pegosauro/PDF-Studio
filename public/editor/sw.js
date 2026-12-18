@@ -1,4 +1,4 @@
-const CACHE_NAME = "pdf-studio-3.23.5-pwa-67";
+const CACHE_NAME = "pdf-studio-3.23.6-pwa-68";
 const APP_SHELL = [
   "./",
   "./style.css",
@@ -45,7 +45,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME && key.startsWith("pdf-studio-")).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
 });
@@ -71,7 +71,7 @@ async function handleNavigation(request, url) {
   const isLegacyStartUrl = url.pathname.endsWith("/editor/index.html");
 
   try {
-    const response = await fetch(isLegacyStartUrl ? canonicalUrl.href : request);
+    const response = await fetch(isLegacyStartUrl ? canonicalUrl.href : request, url.searchParams.has("app-reload") ? { cache: "reload" } : undefined);
     if (response.ok && !response.redirected) {
       await cache.put(canonicalUrl.href, response.clone());
     }

@@ -3,10 +3,12 @@
    ========================================================== */
 
 (function () {
-  const APP_VERSION = "3.23.5";
+  const APP_VERSION = "3.23.6";
   const FORCE_UPDATE_STATE_KEY = "pdfStudio.forceUpdateState";
   const LAST_UPDATE_CHECK_KEY = "pdfStudio.lastUpdateCheck";
   let installPrompt = null;
+  let reloadBusy = false;
+  const RELOAD_PARAM = "app-reload";
 
   window.PDFStudio.APP_VERSION = APP_VERSION;
 
@@ -27,6 +29,102 @@
       status.classList.toggle("is-error", !!options.error);
     }
   }
+
+  function setReloadUi({ busy = false, ...options } = {}) {
+    reloadBusy = busy;
+    const button = document.getElementById("reloadAppBtn");
+    if (button) {
+      button.disabled = busy;
+      button.textContent = busy ? "Ricarica in corso…" : "Ricarica app";
+    }
+    const check = document.getElementById("checkUpdateBtn");
+    if (check) check.disabled = busy;
+    setForceUpdateUi(options);
+    if (busy) {
+      const reinstall = document.getElementById("reinstallUpdateBtn");
+      if (reinstall) reinstall.disabled = true;
+    }
+    document.getElementById("resumeReloadDraftBtn")?.classList.toggle("hidden", !options.draft);
+  }
+
+  window.PDFStudio.isAppReloadBusy = () => reloadBusy;
+
+  async function waitForUpdateControl(worker) {
+    const serviceWorker = navigator.serviceWorker;
+    if (!worker || serviceWorker.controller === worker) return;
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error("Attivazione aggiornamento scaduta")), 20000);
+      function finish(error) {
+        clearTimeout(timer);
+        serviceWorker.removeEventListener("controllerchange", check);
+        worker.removeEventListener("statechange", check);
+        if (error) reject(error); else resolve();
+      }
+      function check() {
+        if (serviceWorker.controller === worker) finish();
+        else if (worker.state === "redundant") finish(new Error("Aggiornamento non installato"));
+      }
+      serviceWorker.addEventListener("controllerchange", check);
+      worker.addEventListener("statechange", check);
+      check();
+    });
+  }
+
+  async function reloadApp() {
+    if (reloadBusy || document.getElementById("checkUpdateBtn")?.disabled ||
+        document.getElementById("reinstallUpdateBtn")?.disabled) return;
+    const App = window.PDFStudio;
+    const preventUnsafeReload = () => {
+      if (App.documents?.loadingDocumentId || App.documents?.combining ||
+          [App.state, ...(App.getOpenDocuments?.() || []).map(doc => doc.state)]
+            .some(state => state?.isExporting || state?.isSavingProject || state?.isLoading)) {
+        setReloadUi({ message: "Attendi la fine dell’apertura, del salvataggio o dell’esportazione.", error: true });
+        return true;
+      }
+      if (App.findCommentBlockingReload?.()) {
+        setReloadUi({ message: "C’è un commento non salvato. Riprendilo e salvalo o annullalo prima di ricaricare.", draft: true, error: true });
+        return true;
+      }
+      return false;
+    };
+    if (preventUnsafeReload()) return;
+    if (!navigator.onLine) {
+      setReloadUi({ message: "Connettiti a Internet per ricaricare e cercare aggiornamenti.", error: true });
+      return;
+    }
+    setReloadUi({ busy: true, message: "Controllo degli aggiornamenti…" });
+    let stage = "update";
+    try {
+      const serviceWorker = navigator.serviceWorker;
+      const registration = await serviceWorker?.getRegistration?.();
+      if (registration) {
+        const previous = serviceWorker.controller;
+        await registration.update();
+        const next = registration.installing || registration.waiting || registration.active;
+        if (next && (previous || next.state !== "activated")) await waitForUpdateControl(next);
+      }
+      if (preventUnsafeReload()) return;
+      stage = "snapshot";
+      setReloadUi({ busy: true, message: "Protezione dei documenti aperti…" });
+      await App.snapshotWorkspaceForReload();
+      const url = new URL(window.location.href);
+      url.searchParams.set(RELOAD_PARAM, String(Date.now()));
+      window.location.replace(url.href);
+    } catch (error) {
+      console.warn("Ricarica dell’app interrotta", error);
+      setReloadUi({ message: stage === "snapshot"
+        ? "Impossibile proteggere i documenti aperti. Nessuna ricarica eseguita."
+        : "Impossibile controllare gli aggiornamenti. Nessuna ricarica eseguita.", error: true });
+    }
+  }
+
+  window.PDFStudio.finishAppReload = function finishAppReload() {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(RELOAD_PARAM)) return;
+    url.searchParams.delete(RELOAD_PARAM);
+    window.history.replaceState(window.history.state, "", url.href);
+    window.PDFStudio.showToast?.(`App ricaricata · v${APP_VERSION}`, "info");
+  };
 
   function syncWindowControlsSafeArea() {
     const overlay = navigator.windowControlsOverlay;
@@ -213,6 +311,8 @@
 
   window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("pwaInstallBtn")?.addEventListener("click", installApp);
+    document.getElementById("reloadAppBtn")?.addEventListener("click", reloadApp);
+    document.getElementById("resumeReloadDraftBtn")?.addEventListener("click", () => window.PDFStudio.resumeCommentBeforeReload?.());
     document.getElementById("checkUpdateBtn")?.addEventListener("click", checkForAppUpdate);
     document.getElementById("reinstallUpdateBtn")?.addEventListener("click", forceAppUpdate);
     syncVersionInfo();
