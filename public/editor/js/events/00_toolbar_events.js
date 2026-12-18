@@ -124,6 +124,7 @@
 
     App.bindLibraryEvents?.();
     App.bindInspectorLiveEvents?.();
+    App.bindImageEffectControls?.();
     App.els.rotationInput?.addEventListener("keydown", event => {
       if (event.key === "Enter") {
         event.preventDefault();

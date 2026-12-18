@@ -74,6 +74,7 @@
   <script defer src="js/annotations/06_annotations_move_resize.js"></script>
   <script defer src="js/annotations/07_annotations_canvas_preview.js"></script>
   <script defer src="js/annotations/08_annotations_clipboard.js"></script>
+  <script defer src="js/annotations/19_image_effects.js"></script>
   <script defer src="js/annotations/16_annotations_library.js"></script>
   <script defer src="js/annotations/09_annotations_layers_lock.js"></script>
   <script defer src="js/ui/03_context_menu.js"></script>
@@ -326,7 +327,7 @@
 
           <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
             <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
-            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.23.3</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
+            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.23.4</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
             <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" aria-live="polite">Controlla se è disponibile una nuova versione dell’app.</p></div><div class="settings-card-actions"><button class="btn small primary" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button></div></div>
             <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
             <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
@@ -938,6 +939,22 @@
               <input type="checkbox" id="imageKeepAspect" checked />
               <span>Mantieni proporzioni</span>
             </label>
+
+            <fieldset id="imageEffects" class="image-effects" hidden>
+              <legend>Effetti</legend>
+              <label class="image-effect-toggle">
+                <span>Ombra <small>Ombra morbida dietro l’immagine</small></span>
+                <input type="checkbox" class="image-effect-switch" id="imageShadow" role="switch" aria-label="Ombra" />
+              </label>
+              <label class="image-effect-toggle">
+                <span>Contorno</span>
+                <input type="checkbox" class="image-effect-switch" id="imageBorder" role="switch" aria-label="Contorno" />
+              </label>
+              <div class="image-effect-values">
+                <label>Colore <input type="color" id="imageBorderColor" value="#2563eb" disabled /></label>
+                <label>Spessore (pt) <input type="number" id="imageBorderWidth" value="2" min="0.5" max="20" step="0.5" disabled /></label>
+              </div>
+            </fieldset>
 
             <div class="hint section-note">
               Le immagini sono salvate nel progetto .pdfstudio e inserite nel PDF esportato.

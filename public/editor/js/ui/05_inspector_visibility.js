@@ -110,6 +110,7 @@
     App.updateSelectedObjectLabel?.(ann, selected.length);
     App.updateToolInspectorTitle?.(tool);
     App.updateRotationInput?.(selected.length === 1 ? ann : null);
+    App.syncImageEffectControls?.(show.has("image") ? ann : null);
     App.updateTextBoxControlState?.();
     App.syncInspectorTextControls?.();
     App.autoResizeInspectorTextArea?.();

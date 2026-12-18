@@ -237,15 +237,18 @@
     }
   };
 
-  App.getExportImageRotationOptions = function getExportImageRotationOptions(ann, pageHeight) {
-    const x = App.exportNumber(ann.x, 0);
-    const y = pageHeight - App.exportNumber(ann.y, 0) - App.exportNumber(ann.h, 1);
-    const width = Math.max(0.1, App.exportNumber(ann.w, 1));
-    const height = Math.max(0.1, App.exportNumber(ann.h, 1));
-
+  App.getExportImageRotationOptions = function getExportImageRotationOptions(ann, pageHeight, layer = ann) {
+    const cx = App.exportNumber(ann.x, 0) + App.exportNumber(ann.w, 1) / 2;
+    const cy = App.exportNumber(ann.y, 0) + App.exportNumber(ann.h, 1) / 2;
+    const width = Math.max(0.1, App.exportNumber(layer.w, 1));
+    const height = Math.max(0.1, App.exportNumber(layer.h, 1));
+    // PDF-lib rotates an image around its lower left; match the editor's center.
+    const bottomLeft = App.rotateExportScreenPoint({
+      x: App.exportNumber(layer.x, 0),
+      y: App.exportNumber(layer.y, 0) + height
+    }, { x: cx, y: cy }, ann.rotation);
     return {
-      x,
-      y,
+      ...App.exportScreenPointToPdf(bottomLeft, pageHeight),
       width,
       height,
       rotate: App.libs.degrees(App.exportPdfRotation(ann))
@@ -898,10 +901,46 @@
     const embedded = await App.getEmbeddedPdfImage(doc, ann);
     if (!embedded) return;
 
+    const opacity = App.exportOpacity(ann.opacity, 1);
+    const effects = App.getImageEffects?.(ann);
+    if (effects?.shadow && opacity > 0) {
+      const tile = App.getImageShadowTile(ann.w, ann.h);
+      if (tile) {
+        doc.__pdfStudioShadowCache ||= new WeakMap();
+        let shadowImage = doc.__pdfStudioShadowCache.get(tile.canvas);
+        if (!shadowImage) {
+          shadowImage = await doc.embedPng(tile.canvas.toDataURL("image/png"));
+          doc.__pdfStudioShadowCache.set(tile.canvas, shadowImage);
+        }
+        page.drawImage(shadowImage, {
+          ...App.getExportImageRotationOptions(ann, pageHeight, {
+            x: ann.x - tile.pad, y: ann.y - tile.pad, w: tile.width, h: tile.height
+          }),
+          opacity
+        });
+      }
+    }
+
     page.drawImage(embedded, {
       ...App.getExportImageRotationOptions(ann, pageHeight),
-      opacity: App.exportOpacity(ann.opacity, 1)
+      opacity
     });
+
+    if (effects?.border && opacity > 0) {
+      const t = App.getImageBorderThickness(effects.width, ann.w, ann.h);
+      const angle = Number(ann.rotation || 0);
+      const center = { x: ann.x + ann.w / 2, y: ann.y + ann.h / 2 };
+      const inset = [
+        { x: ann.x + t / 2, y: ann.y + t / 2 },
+        { x: ann.x + ann.w - t / 2, y: ann.y + t / 2 },
+        { x: ann.x + ann.w - t / 2, y: ann.y + ann.h - t / 2 },
+        { x: ann.x + t / 2, y: ann.y + ann.h - t / 2 }
+      ].map(point => App.exportScreenPointToPdf(App.rotateExportScreenPoint(point, center, angle), pageHeight));
+      const { r, g, b } = App.hexToRgb01(effects.color);
+      App.drawExportClosedPath(page, inset, {
+        borderColor: App.libs.rgb(r, g, b), borderWidth: t, borderOpacity: opacity
+      });
+    }
   };
 
   App.toPdfDateString = function toPdfDateString(value = new Date()) {
