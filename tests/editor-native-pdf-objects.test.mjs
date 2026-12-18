@@ -721,13 +721,15 @@ test("captures deleted pixels before mutation and starts disintegration after th
   assert.deepEqual(timeline, ["capture", "render", "play"]);
 });
 
-test("fine dust keeps the 24-object cap and respects reduced motion", async () => {
+test("fine dust accepts any positive selection size and respects reduced motion", async () => {
   const app = await loadNativeUi({});
   assert.equal(app.shouldAnimateNativePdfObjectDeletion(24), true);
-  assert.equal(app.shouldAnimateNativePdfObjectDeletion(25), false);
-  assert.equal(app.shouldAnimateNativePdfObjectDeletion(1_000_000), false);
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(25), true);
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(1_000_000), true);
   const reduced = await loadNativeUi({}, {}, {matchMedia: () => ({matches:true})});
+  assert.equal(app.shouldAnimateNativePdfObjectDeletion(0), false);
   assert.equal(reduced.shouldAnimateNativePdfObjectDeletion(1), false);
+  assert.equal(reduced.shouldAnimateNativePdfObjectDeletion(5000), false);
 });
 
 test("one layer disperses only changed ink, cancels stale frames and bounds high zoom", async () => {
@@ -787,8 +789,37 @@ test("one layer disperses only changed ink, cancels stale frames and bounds high
   assert.equal(app.captureNativePdfObjectDisintegration([{bboxPdf:{x:1,y:2,w:4,h:3}}],page),null);
 });
 
-test("skips the heavy disintegration and reports real phases for a massive PDF object deletion", async () => {
-  const objectCount = 120;
+test("bulk animation compares just the viewport with no per-object geometry reads", async () => {
+  const page = {width:12000,height:8000};
+  const canvas = {width:24000,height:16000,clientWidth:12000,clientHeight:8000};
+  let reads = 0, layers = 0, bounds = 0;
+  const context = {
+    drawImage() {},
+    getImageData(x,y,w,h) {
+      const data = new Uint8ClampedArray(w*h*4);
+      if (!reads++) data.set([1,2,3,255]);
+      return {data};
+    },
+    createImageData(w,h) { return {data:new Uint8ClampedArray(w*h*4)}; },
+    putImageData() {}
+  };
+  const doc = {createElement:() => ({getContext:() => context, style:{}, setAttribute(){}, remove(){}})};
+  const app = await loadNativeUi(page, {
+    els:{canvas,stage:{appendChild(){layers++;}}},
+    getStageWrapPdfRect:() => ({x:200,y:400,w:1280,h:720})
+  }, {requestAnimationFrame:() => 1}, doc);
+  app.getNativePdfObjectUiBox = () => { bounds++; };
+  const capture = app.captureNativePdfObjectDisintegration(new Array(1_000_000),page);
+  assert.equal(bounds,0);
+  assert.deepEqual([capture.left,capture.top,capture.width,capture.height],[198,398,1284,724]);
+  assert.ok(capture.scratch.width*capture.scratch.height <= 320000);
+  assert.equal(app.playNativePdfObjectDisintegration(capture,page),true);
+  assert.equal(reads,2);
+  assert.equal(layers,1);
+});
+
+test("mass deletion keeps progress feedback and plays one effect when the new canvas is ready", async () => {
+  const objectCount = 5000;
   const pageInfo = {
     id: "page-mass-delete",
     nativePdfObjects: Array.from({ length: objectCount }, (_, index) => ({
@@ -801,15 +832,20 @@ test("skips the heavy disintegration and reports real phases for a massive PDF o
   let toastOptions = null;
   const App = await loadNativeUi(pageInfo, {
     getSetting: () => false,
-    renderCurrentPage: async () => timeline.push(["render"]),
+    renderCurrentPage: async options => {
+      timeline.push(["render"]);
+      options.onCanvasReady();
+    },
     showToast: (message, type, options) => {
       timeline.push(["toast", message, type]);
       toastOptions = options;
     },
   });
-  App.captureNativePdfObjectDisintegration = () => {
-    throw new Error("mass deletion must not capture disintegration pixels");
+  App.captureNativePdfObjectDisintegration = objects => {
+    timeline.push(["capture",objects.length]);
+    return {count:objects.length};
   };
+  App.playNativePdfObjectDisintegration = effect => timeline.push(["play",effect.count]);
   App.beginNativePdfDeleteProgress = (count, options) => timeline.push(["begin", count, options.immediate]);
   App.updateNativePdfDeleteProgress = (phase, step) => timeline.push(["phase", phase, step]);
   App.yieldNativePdfDeleteUi = async () => timeline.push(["yield"]);
@@ -821,9 +857,11 @@ test("skips the heavy disintegration and reports real phases for a massive PDF o
   assert.deepEqual(timeline, [
     ["begin", objectCount, true],
     ["yield"],
+    ["capture",objectCount],
     ["phase", "Preparazione pagina in background", 2],
     ["yield"],
     ["render"],
+    ["play",objectCount],
     ["finish"],
     ["toast", `${objectCount} oggetti eliminati`, "info"],
   ]);

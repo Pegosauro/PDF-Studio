@@ -1257,11 +1257,11 @@
     });
   };
 
-  const NATIVE_PDF_DELETE_EFFECT_LIMIT = 24;
+  const NATIVE_PDF_BULK_DELETE_START = 25;
   const NATIVE_PDF_DELETE_FEEDBACK_DELAY = 300;
 
   App.shouldAnimateNativePdfObjectDeletion = function shouldAnimateNativePdfObjectDeletion(count) {
-    if (!Number.isFinite(count) || count < 1 || count > NATIVE_PDF_DELETE_EFFECT_LIMIT) return false;
+    if (!Number.isInteger(count) || count < 1) return false;
     return !(typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   };
 
@@ -1424,14 +1424,21 @@
     const viewport = intersectNativePdfRects(App.getStageWrapPdfRect?.(pageInfo) || visible, visible);
     if (!viewport) return null;
 
-    let x = Infinity, y = Infinity, right = -Infinity, bottom = -Infinity;
-    for (const object of objects) {
-      const box = intersectNativePdfRects(App.getNativePdfObjectUiBox(pageInfo, object), viewport);
-      if (!box) continue;
-      x = Math.min(x, box.x);
-      y = Math.min(y, box.y);
-      right = Math.max(right, box.x + box.w);
-      bottom = Math.max(bottom, box.y + box.h);
+    // For bulk deletions compare the visible page once, without walking
+    // thousands of bounding boxes. Only pixels that changed become dust.
+    let { x, y } = viewport;
+    let right = x + viewport.w, bottom = y + viewport.h;
+    if (objects.length < NATIVE_PDF_BULK_DELETE_START) {
+      x = y = Infinity;
+      right = bottom = -Infinity;
+      for (const object of objects) {
+        const box = intersectNativePdfRects(App.getNativePdfObjectUiBox(pageInfo, object), viewport);
+        if (!box) continue;
+        x = Math.min(x, box.x);
+        y = Math.min(y, box.y);
+        right = Math.max(right, box.x + box.w);
+        bottom = Math.max(bottom, box.y + box.h);
+      }
     }
     const zoom = App.state.zoom;
     const left = Math.max(0, Math.floor((x - visible.x) * zoom) - 2);
@@ -1596,10 +1603,11 @@
     }
 
     const useDisintegration = App.shouldAnimateNativePdfObjectDeletion?.(count) === true;
-    App.beginNativePdfDeleteProgress?.(count, { immediate: !useDisintegration });
+    const immediate = count >= NATIVE_PDF_BULK_DELETE_START || !useDisintegration;
+    App.beginNativePdfDeleteProgress?.(count, { immediate });
 
     try {
-      if (!useDisintegration) await App.yieldNativePdfDeleteUi?.();
+      if (immediate) await App.yieldNativePdfDeleteUi?.();
       const disintegration = useDisintegration
         ? App.captureNativePdfObjectDisintegration?.(objects, pageInfo)
         : null;
@@ -1613,7 +1621,7 @@
       App.markPageDirty?.(App.state.selectedPageIndex, { reason: count > 1 ? "oggetti PDF originali eliminati" : "oggetto PDF originale eliminato" });
       App.renderOverlay?.();
       App.updateNativePdfDeleteProgress?.("Preparazione pagina in background", 2);
-      if (!useDisintegration) await App.yieldNativePdfDeleteUi?.();
+      if (immediate) await App.yieldNativePdfDeleteUi?.();
       await App.renderCurrentPage?.({
         preserveCanvas: true,
         onCanvasReady: disintegration ? () => App.playNativePdfObjectDisintegration(disintegration, pageInfo) : undefined
