@@ -102,7 +102,9 @@
     if (App.state.tool === "select") {
       const hit = App.findShapeAtPoint?.(App.screenToPdfPoint(event));
       if (hit) {
-        App.selectAnnotation(hit.id, event.shiftKey || event.metaKey || event.ctrlKey);
+        const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+        App.selectAnnotation(hit.id, additive);
+        if (!additive && hit.type === "comment") App.openWorkspaceComment?.(hit, App.els.overlay?.querySelector(`[data-id="${CSS.escape(hit.id)}"]`));
         return;
       }
     }

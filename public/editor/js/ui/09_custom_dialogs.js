@@ -230,12 +230,14 @@
 
 
   App.showExportOptionsDialog = function showExportOptionsDialog(options = {}) {
+    App.closeCommentWorkspace?.();
     const existing = document.getElementById("appExportDialog");
     if (existing) existing.closeDialog?.();
 
     const suggestedBaseName = App.sanitizeExportBaseName?.(options.suggestedBaseName || "pdf_modificato") || "pdf_modificato";
     const pageCount = Math.max(1, Number(options.pageCount || 1));
     const indexes = App.getExportPageIndexes(options.pageIndexes);
+    const notes = App.getCommentExportSummary?.(indexes);
     const firstRect = App.getVisibleRect(App.state.pages[indexes[0]]);
     const initialSize = { width: Math.max(1, Math.round(firstRect.w * 2)), height: Math.max(1, Math.round(firstRect.h * 2)) };
 
@@ -293,6 +295,7 @@
                 ${pageCount > 1 ? `<br>${pageCount} pagine selezionate: PDF unico, immagini esportate una per pagina.` : ""}
               </div>
 
+              <p class="hint" id="exportCommentSummary" hidden></p>
               <div class="custom-dialog-error" id="exportDialogError" aria-live="polite"></div>
             </div>
             <div class="custom-dialog-actions">
@@ -316,8 +319,19 @@
         resolve(result);
       };
 
+      const updateCommentSummary = () => {
+        const status = dialog.querySelector("#exportCommentSummary");
+        status.hidden = !notes?.drafts && (!notes?.comments || selectedFormat !== "pdf");
+        status.textContent = [
+          notes?.comments && selectedFormat === "pdf" ? `Commenti aggiunti inclusi: ${notes.comments}.` : "",
+          notes?.drafts ? `Bozze non esportate: ${notes.drafts}.` : ""
+        ].filter(Boolean).join(" ");
+      };
+      updateCommentSummary();
+
       const setFormat = format => {
         selectedFormat = ["pdf", "png", "jpg"].includes(format) ? format : "pdf";
+        updateCommentSummary();
         dialog.querySelectorAll("[data-export-format]").forEach(button => {
           button.classList.toggle("active", button.dataset.exportFormat === selectedFormat);
           button.setAttribute('aria-checked', String(button.dataset.exportFormat === selectedFormat));

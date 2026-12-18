@@ -42,12 +42,16 @@
     }
 
     if (App.state.libraryOpen) {
+      App.updateCommentWorkspace?.(false);
       sections.forEach(section => section.classList.add("inspector-hidden"));
       App.renderLibraryPanel?.();
       return;
     }
 
-    if (nativeSelected.length) {
+    if (App.isCommentListPinned?.()) {
+      show.add("comment");
+      if (ann?.type === "comment") show.add("actions");
+    } else if (nativeSelected.length) {
       show.add("pdf-object");
     } else if (selected.length > 1) {
       show.add("selected");
@@ -107,6 +111,7 @@
       section.classList.toggle("inspector-hidden", !show.has(key));
     });
 
+    App.updateCommentWorkspace?.(show.has("comment"));
     App.updateSelectedObjectLabel?.(ann, selected.length);
     App.updateToolInspectorTitle?.(tool);
     App.updateRotationInput?.(selected.length === 1 ? ann : null);
@@ -213,7 +218,7 @@
       text: 'Tocca la pagina per inserire un testo. Scrivi direttamente sulla pagina o nel campo Contenuto.',
       image: 'Scegli PNG, JPG o WebP, poi tocca la pagina per posizionare l’immagine.',
       highlight: App.isMobileWorkspace?.() ? 'Seleziona il testo originale del PDF e tocca Azioni nella barra inferiore per applicare l’evidenziazione.' : 'Seleziona il testo originale del PDF per evidenziarlo; regola colore e opacità in Proprietà.',
-      comment: 'Tocca la pagina per inserire un commento, poi scrivi la nota in Proprietà.',
+      comment: 'Tocca la pagina e scrivi vicino al punto: salva il commento o riprendi la bozza più tardi.',
       rect: 'Tocca il punto iniziale e poi il punto finale del rettangolo.',
       ellipse: 'Tocca il punto iniziale e poi il punto finale dell’ellisse.',
       line: 'Tocca il punto iniziale e poi il punto finale della linea.',

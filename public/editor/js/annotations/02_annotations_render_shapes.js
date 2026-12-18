@@ -159,6 +159,9 @@
         if (!App.isAnnotationSelected?.(ann.id)) {
           App.selectAnnotation(ann.id);
         }
+        if (ann.type === "comment" && App.state.tool === "select" && !App.state.suppressNextStageClick) {
+          App.openWorkspaceComment?.(ann, node);
+        }
       });
 
       node.addEventListener("contextmenu", event => {
@@ -189,6 +192,7 @@
     App.renderImageInsertPreview?.();
     App.renderLibraryPlacementPreview?.();
     App.renderNativePdfObjectControls?.(visible);
+    App.renderCommentDraftMarkers?.(pageInfo, renderVisible);
   };
 
   App.renderActiveGroupEditBox = function renderActiveGroupEditBox(visible = App.getVisibleRect()) {

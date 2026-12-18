@@ -354,9 +354,7 @@
       App.applyLineProps(ann);
     } else if (ann.type === "freehand") {
       App.applyFreehandProps(ann);
-    } else if (ann.type === "comment") {
-      App.applyCommentProps?.(ann);
-    } else {
+    } else if (ann.type !== "comment") {
       App.applyShapeProps(ann);
     }
 
@@ -511,11 +509,9 @@
     if (!ann || App.isAnnotationLocked?.(ann)) return;
 
     const textInput = event?.target === App.els.textValue && ann.type === "text";
-    const commentInput = ann.type === "comment" && [App.els.commentText, App.els.commentAuthor].includes(event?.target);
-    if (textInput || commentInput) {
+    if (textInput) {
       App.beginLiveInspectorHistory();
-      if (textInput) ann.text = App.els.textValue.value;
-      else App.applyCommentProps?.(ann);
+      ann.text = App.els.textValue.value;
       App.markPageDirty();
       App.queueAnnotationContentRender?.(ann);
       App.scheduleLiveInspectorThumbs?.();

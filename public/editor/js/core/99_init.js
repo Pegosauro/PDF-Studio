@@ -46,6 +46,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     App.loadLibraryFromStorage?.();
     App.initializeDocumentManager?.();
     App.bindEvents();
+    App.bindCommentWorkspace?.();
     App.bindNativePdfAnnotationsEvents?.();
     App.applyExpandedThumbnailsState?.();
     App.bindOutlineEvents?.();
