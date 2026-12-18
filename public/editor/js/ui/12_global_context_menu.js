@@ -15,6 +15,7 @@
     menu.innerHTML = `
       <div class="context-section" data-section="stage-edit">
         <div class="context-title">Pagina</div>
+        <button type="button" data-stage-action="copy-table">Copia tabella per Excel…</button>
         <button type="button" data-stage-action="paste-here">Incolla qui</button>
         <button type="button" data-stage-action="select-all">Seleziona tutti gli oggetti</button>
         <button type="button" data-stage-action="deselect">Deseleziona</button>
@@ -169,6 +170,7 @@
     const action = button.dataset.stageAction;
     const point = App.getStageContextPoint?.() || { x: 0, y: 0 };
 
+    if (action === "copy-table") return App.openPdfTableCopy(point);
     if (action === "paste-here") await App.pasteAnnotationAtPoint?.(point);
     if (action === "select-all") App.selectAllAnnotationsOnCurrentPage?.();
     if (action === "deselect") App.clearAnnotationSelection?.();

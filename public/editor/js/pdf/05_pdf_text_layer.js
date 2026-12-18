@@ -13,6 +13,10 @@
     App.els.stage?.classList.toggle("highlight-text-mode", highlightActive);
     App.els.pdfTextLayer?.classList.toggle("pdf-text-selection-mode", active);
     App.els.pdfTextLayer?.setAttribute("aria-hidden", active ? "false" : "true");
+    if (!active) {
+      App.els.pdfTextLayer?.querySelector?.(".pdf-selection-ink")?.remove();
+      App.els.pdfTextLayer?.classList.remove("has-selection-ink");
+    }
   };
 
   App.clearPdfTextLayer = function clearPdfTextLayer() {
@@ -33,6 +37,7 @@
     const localToken = ++stateRef.textLayerToken;
     const cssWidth = parseFloat(App.els.canvas?.style?.width) || App.els.canvas?.width || 0;
     const cssHeight = parseFloat(App.els.canvas?.style?.height) || App.els.canvas?.height || 0;
+    layer.classList.remove("has-selection-ink");
     layer.innerHTML = "";
     layer.style.width = `${cssWidth}px`;
     layer.style.height = `${cssHeight}px`;
@@ -55,13 +60,13 @@
       content.style.setProperty("--scale-factor", String(stateRef.zoom || 1));
       layer.appendChild(content);
 
+      const textDivs = [];
       if (window.pdfjsLib?.renderTextLayer) {
         const task = window.pdfjsLib.renderTextLayer({
           textContentSource: textContent,
           container: content,
           viewport,
-          textDivs: [],
-          enhanceTextSelection: true
+          textDivs
         });
 
         if (task?.promise) await task.promise;
@@ -77,6 +82,17 @@
       }
 
       if (App.state !== stateRef || token !== stateRef.renderToken || localToken !== stateRef.textLayerToken) return;
+      for (const [index, span] of textDivs.entries()) {
+        const item = textContent.items[index];
+        if (!item?.str) continue;
+        if (!item.str.trim()) span.classList.add("pdf-text-space");
+        // PDF.js skips width fitting on single characters, including bullets.
+        if (item.str.length === 1 && item.width > 0 && !span.style.transform &&
+            !textContent.styles[item.fontName]?.vertical) {
+          span.style.width = `${item.width * viewport.scale}px`;
+          span.style.overflow = "hidden";
+        }
+      }
       App.renderSearchMatchesForCurrentPage?.({ scrollToActive: !!App.pdfSearch?.scrollPending });
     } catch (error) {
       App.debug?.("Text layer non disponibile", error);
@@ -84,8 +100,100 @@
     }
   };
 
+  // PDF.js emits standalone whitespace spans and absolutely positioned BRs.
+  // Read only the selected characters of each text span, keeping the BRs
+  // for clipboard line breaks but never for paint or highlight geometry.
+  function selectedRuns(layer, selection) {
+    const content = layer?.querySelector(".pdf-text-layer-content");
+    const runs = [];
+    if (!content || !selection || selection.isCollapsed) return runs;
+    for (let i = 0; i < selection.rangeCount; i++) {
+      const range = selection.getRangeAt(i);
+      if (!content.contains(range.commonAncestorContainer)) continue;
+      const start = range.startContainer, end = range.endContainer;
+      const first = start === content ? start.childNodes[range.startOffset]
+        : start.nodeType === 3 ? start.parentNode : start;
+      const last = end === content ? end.childNodes[range.endOffset - 1]
+        : end.nodeType === 3 ? end.parentNode : end;
+      if (!first || !last || first.parentNode !== content || last.parentNode !== content) continue;
+      let newline = false;
+      for (let span = first; span; span = span.nextSibling) {
+        if (span.nodeName === "BR") newline = true;
+        else if (span.nodeName === "SPAN" && span.firstChild?.nodeType === 3) {
+          const node = span.firstChild;
+          const from = node === start ? range.startOffset : span === start && range.startOffset ? node.length : 0;
+          const to = node === end ? range.endOffset : span === end && !range.endOffset ? 0 : node.length;
+          if (to > from) {
+            runs.push({ span, node, from, to, newline, text: node.data.slice(from, to) });
+            newline = false;
+          }
+        }
+        if (span === last) break;
+      }
+    }
+    return runs;
+  }
+
+  App.pdfSelectionText = function pdfSelectionText(runs) {
+    return runs.map((run, i) => (i && run.newline ? "\n" : "") + run.text).join("");
+  };
+
+  function inkRects(layer, selection) {
+    const rects = [];
+    const part = document.createRange();
+    for (const { span, node, from, to, text } of selectedRuns(layer, selection)) {
+      if (!text.trim()) continue;
+      const box = span.getBoundingClientRect();
+      part.setStart(node, from);
+      part.setEnd(node, to);
+      for (const ink of part.getClientRects()) {
+        // Browser font metrics can exceed a line's PDF advance.
+        const left = Math.max(ink.left, box.left), top = Math.max(ink.top, box.top);
+        const right = Math.min(ink.right, box.right), bottom = Math.min(ink.bottom, box.bottom);
+        if (right > left && bottom > top) rects.push({ left, top, right, bottom });
+      }
+    }
+    return rects;
+  }
+
+  function paintSelection() {
+    const layer = App.els.pdfTextLayer;
+    if (!layer) return;
+    const selection = window.getSelection();
+    const rects = ["select", "highlight"].includes(App.state.tool) ? inkRects(layer, selection) : [];
+    layer.querySelector(".pdf-selection-ink")?.remove();
+    layer.classList.toggle("has-selection-ink", !!rects.length);
+    if (!rects.length) return;
+    const bounds = layer.getBoundingClientRect();
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.classList.add("pdf-selection-ink");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    // One fill makes overlapping fragments the same shade as adjacent text.
+    path.setAttribute("d", rects.map(r =>
+      `M${r.left - bounds.left} ${r.top - bounds.top}h${r.right - r.left}v${r.bottom - r.top}H${r.left - bounds.left}Z`
+    ).join(""));
+    svg.append(path);
+    layer.append(svg);
+  }
+
   App.bindPdfTextLayerEvents = function bindPdfTextLayerEvents() {
     if (!App.els.pdfTextLayer) return;
+
+    let pending = false;
+    document.addEventListener("selectionchange", () => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; paintSelection(); });
+    });
+    document.addEventListener("copy", event => {
+      if (event.defaultPrevented || !event.clipboardData || App.isTextEntryActive?.() ||
+          App.isModalDialogActive?.() || !App.hasNativePdfTextSelection()) return;
+      const text = App.pdfSelectionText(selectedRuns(App.els.pdfTextLayer, window.getSelection()));
+      if (!text) return;
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+    });
 
     App.els.stageWrap?.addEventListener("mousedown", event => {
       if (event.button !== 0 || App.state.tool !== "select") return;
@@ -149,23 +257,18 @@
     const visible = App.getVisibleRect(pageInfo);
     const rects = [];
 
-    for (let i = 0; i < selection.rangeCount; i++) {
-      const range = selection.getRangeAt(i);
-      for (const clientRect of range.getClientRects()) {
-        const left = Math.max(clientRect.left, stageRect.left);
-        const top = Math.max(clientRect.top, stageRect.top);
-        const right = Math.min(clientRect.right, stageRect.right);
-        const bottom = Math.min(clientRect.bottom, stageRect.bottom);
-
-        if (right - left < 3 || bottom - top < 3) continue;
-
-        rects.push({
-          x: visible.x + (left - stageRect.left) / App.state.zoom,
-          y: visible.y + (top - stageRect.top) / App.state.zoom,
-          w: (right - left) / App.state.zoom,
-          h: (bottom - top) / App.state.zoom
-        });
-      }
+    for (const clientRect of inkRects(App.els.pdfTextLayer, selection)) {
+      const left = Math.max(clientRect.left, stageRect.left);
+      const top = Math.max(clientRect.top, stageRect.top);
+      const right = Math.min(clientRect.right, stageRect.right);
+      const bottom = Math.min(clientRect.bottom, stageRect.bottom);
+      if (right <= left || bottom <= top) continue;
+      rects.push({
+        x: visible.x + (left - stageRect.left) / App.state.zoom,
+        y: visible.y + (top - stageRect.top) / App.state.zoom,
+        w: (right - left) / App.state.zoom,
+        h: (bottom - top) / App.state.zoom
+      });
     }
 
     selection.removeAllRanges();
@@ -236,7 +339,8 @@
       const currentCenter = current.y + current.h / 2;
       const rectCenter = rect.y + rect.h / 2;
       const sameLine = Math.abs(currentCenter - rectCenter) <= Math.max(current.h, rect.h) * 0.45;
-      const closeEnough = rect.x <= current.x + current.w + 8;
+      const gap = Math.min(4, Math.max(current.h, rect.h) * 0.4);
+      const closeEnough = rect.x <= current.x + current.w + gap && current.x <= rect.x + rect.w + gap;
 
       if (sameLine && closeEnough) {
         const left = Math.min(current.x, rect.x);

@@ -16,6 +16,7 @@
     App.hideAllContextMenus?.();
     const event = App.contextEventAt(anchor);
     let id;
+    if (kind === 'table') return App.openPdfTableCopy();
     if (kind === 'page') {
       const index = target == null ? App.state.selectedPageIndex : Number(target);
       if (index < 0) return;
@@ -50,7 +51,7 @@
     const menu = document.createElement('div');
     menu.id = 'accessibleActionsMenu'; menu.className = 'object-context-menu accessible-actions-menu hidden';
     menu.setAttribute('aria-label', 'Scegli le azioni');
-    for (const [kind, label] of [['page', 'Azioni pagina'], ['selection', 'Azioni selezione'], ['outline', 'Azioni indice'], ['document', 'Azioni documento'], ['stage', 'Inserisci nella pagina']]) {
+    for (const [kind, label] of [['page', 'Azioni pagina'], ['selection', 'Azioni selezione'], ['outline', 'Azioni indice'], ['document', 'Azioni documento'], ['table', 'Copia tabella per Excel…'], ['stage', 'Inserisci nella pagina']]) {
       const action = document.createElement('button'); action.type = 'button'; action.dataset.contextKind = kind; action.textContent = label; menu.append(action);
     }
     document.body.append(menu);
