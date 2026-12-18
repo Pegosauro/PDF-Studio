@@ -242,26 +242,27 @@
       Number(object.rangeStart || 0),
       Number(object.rangeEnd || 0),
       object.segmentFingerprint || "",
+      object.joinedStreams ? "joined" : "local",
       object.kind || ""
     ].join("|");
   }
 
   async function mergeNativePdfObjectEdits(objects = [], previousObjects = []) {
-    const byId = new Map();
     const byStableKey = new Map();
     for (let index = 0; index < previousObjects.length; index += 1) {
       const object = previousObjects[index];
       if (object) {
-        byId.set(object.id, object);
         byStableKey.set(getNativePdfObjectStableKey(object), object);
       }
       if (index > 0 && index % 2000 === 0) await yieldNativePdfUi();
     }
 
+    const matched = new Set();
     const merged = [];
     for (let index = 0; index < objects.length; index += 1) {
       const object = objects[index];
-      const previous = byId.get(object.id) || byStableKey.get(getNativePdfObjectStableKey(object));
+      const previous = byStableKey.get(getNativePdfObjectStableKey(object));
+      if (previous) matched.add(previous);
       merged.push(!previous ? object : {
         ...object,
         deleted: !!previous.deleted,
@@ -271,6 +272,12 @@
         ...(previous.nativePdfGroupId ? { nativePdfGroupId: previous.nativePdfGroupId } : {})
       });
       if (index > 0 && index % 2000 === 0) await yieldNativePdfUi();
+    }
+    // A legacy edit can address a compound path that is now split. Mixing
+    // old and new ranges could discard the edit or produce overlapping edits.
+    if (previousObjects.some(o=>o && !matched.has(o) && (o.deleted || o.nativePdfGroupId ||
+        o.txPdf || o.tyPdf || App.isNativePdfObjectTransformed?.(o)))) {
+      return previousObjects;
     }
     return merged;
   }
@@ -296,7 +303,7 @@
           pageInfo.nativePdfObjectsAnalysisVersion = requiredAnalysisVersion;
           pageInfo.nativePdfObjectWarnings = result?.warnings || [];
           pageInfo.nativePdfObjectsTruncated = false;
-          pageInfo.nativePdfObjectsTotalDetected = Number(result?.totalDetected) || pageInfo.nativePdfObjects.length;
+          pageInfo.nativePdfObjectsTotalDetected = pageInfo.nativePdfObjects.length;
           pageInfo.nativePdfObjectLookup = null;
           App.invalidateNativePdfObjectSpatialIndex?.(pageInfo);
         })();
@@ -341,8 +348,11 @@
 
       App.setTool?.("pdf-object");
       const available = (pageInfo.nativePdfObjects || []).filter(object => !object.deleted).length;
-      App.setStatus?.(`${available} oggetti originali disponibili · rilevamento completo`);
-      App.showToast?.("Shift+clic o riquadro per selezionare; i testi si spostano come oggetti mantenendo font e colori originali.", "info");
+      const lettering = pageInfo.nativePdfObjects.filter(o=>!o.deleted && o.vectorParts).length;
+      App.setStatus?.(`${available} oggetti PDF disponibili` + (lettering ? ` · ${lettering} testi vettoriali` : ""));
+      App.showToast?.(lettering
+        ? "Le scritte disegnate sono selezionabili come blocchi. Usa Separa per intervenire sui singoli tratti."
+        : "Usa Maiusc+clic o trascina un riquadro per selezionare più oggetti.", "info");
       return true;
     } catch (error) {
       App.logDiagnosticError?.("Errore analisi oggetti PDF originali", error);
@@ -650,7 +660,7 @@
         const box = getNativePdfBoxFromCorners(corners);
         if (!box || corners.length !== 4 || ![box.x, box.y, box.w, box.h].every(Number.isFinite)) continue;
 
-        const entry = { object, corners, box, sourceIndex: index };
+        const entry = { object, corners, box, sourceIndex: index, stroke:getStrokeGeometry(object,pageInfo) };
         byId.set(object.id, entry);
         const startX = Math.floor(box.x / cellSize);
         const startY = Math.floor(box.y / cellSize);
@@ -767,26 +777,70 @@
     return Math.hypot(point.x - (start.x + ratio * dx), point.y - (start.y + ratio * dy));
   }
 
+  function getStrokeGeometry(object,pageInfo) {
+    if (!object.strokePoints) return null;
+    const matrix = multiplyNativePdfMatrices(pageInfo.nativePdfViewportTransform,getNativePdfObjectTransform(object));
+    const points = [];
+    for(let i=0;i<object.strokePoints.length;i+=2) {
+      points.push(App.transformPdfPoint(matrix,object.strokePoints[i],object.strokePoints[i+1]));
+    }
+    const radius = object.strokeRadius * Math.max(Math.hypot(matrix[0],matrix[1]),Math.hypot(matrix[2],matrix[3]));
+    return {points,radius};
+  }
+
+  function strokeCrossesRect(stroke,rect) {
+    const {points,radius}=stroke;
+    for (let i=1;i<points.length;i++) {
+      const start=points[i-1], end=points[i];
+      let lo=0, hi=1;
+      for (const axis of ["x","y"]) {
+        const delta=end[axis]-start[axis];
+        const from=rect[axis]-radius-start[axis];
+        const to=from+(axis==="x" ? rect.w : rect.h)+2*radius;
+        if (!delta) {
+          if (from>0 || to<0) hi=-1;
+        } else {
+          lo=Math.max(lo,Math.min(from/delta,to/delta));
+          hi=Math.min(hi,Math.max(from/delta,to/delta));
+        }
+      }
+      if (lo<=hi) return true;
+    }
+    return false;
+  }
+
   App.findNativePdfObjectAtPoint = function findNativePdfObjectAtPoint(point, pageInfo = App.getCurrentPage?.(), options = {}) {
     if (!point || !pageInfo) return null;
     if (!App.getNativePdfObjectSpatialIndex?.(pageInfo)) {
       App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
       return null;
     }
-    const tolerance = Math.max(1.5, Number(options.tolerance) || 5 / Math.max(0.1, App.state.zoom || 1));
+    const tolerance = Math.max(0.25, Number(options.tolerance) || 5 / Math.max(0.1, App.state.zoom || 1));
     const candidates = App.queryNativePdfObjectSpatialIndex?.(pageInfo, {
       x: point.x - tolerance,
       y: point.y - tolerance,
       w: tolerance * 2,
       h: tolerance * 2
     }) || [];
-    let best = null;
+    let best = null, nearest = Infinity;
     for (const entry of candidates) {
       const corners = entry.corners || [];
-      const touches = nativePdfPointInPolygon(point, corners) || corners.some((corner, index) =>
-        nativePdfPointToSegmentDistance(point, corner, corners[(index + 1) % corners.length]) <= tolerance);
-      if (!touches) continue;
-      if (!best || (App.compareNativePdfPaintOrder?.(best.object, entry.object) || 0) <= 0) best = entry;
+      let distance = Infinity;
+      if (entry.stroke) {
+        const {points,radius}=entry.stroke;
+        for (let i=1;i<points.length;i++) {
+          distance = Math.min(distance,nativePdfPointToSegmentDistance(point,points[i-1],points[i]));
+        }
+        distance=Math.max(0,distance-radius);
+      } else {
+        distance=nativePdfPointInPolygon(point,corners) ? 0 : Math.min(...corners.map((corner,index)=>
+          nativePdfPointToSegmentDistance(point,corner,corners[(index+1)%corners.length])));
+      }
+      if (distance>tolerance || distance>nearest) continue;
+      if (!best || distance<nearest || App.compareNativePdfPaintOrder(best.object,entry.object)<=0) {
+        best=entry;
+        nearest=distance;
+      }
     }
     return best?.object || null;
   };
@@ -868,7 +922,7 @@
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     if (additive) {
       App.selectNativePdfObject?.(id, true);
-      return;
+      return true;
     }
 
     if (!App.isNativePdfObjectSelected?.(id, pageInfo)) {
@@ -1637,6 +1691,8 @@
             objectBox.x + objectBox.w <= rect.x + rect.w &&
             objectBox.y + objectBox.h <= rect.y + rect.h;
         }
+        const stroke=entry.stroke || getStrokeGeometry(entry.object,pageInfo);
+        if (stroke) return strokeCrossesRect(stroke,rect);
         return !(objectBox.x + objectBox.w < rect.x || objectBox.x > rect.x + rect.w ||
           objectBox.y + objectBox.h < rect.y || objectBox.y > rect.y + rect.h);
       })
@@ -1709,6 +1765,22 @@
     const pageInfo = App.getCurrentPage?.();
     const groupState = App.getSelectedNativePdfGroupState?.(pageInfo);
     const objects = groupState?.objects || [];
+    if (pageInfo && objects.length===1 && objects[0].vectorParts?.length>1) {
+      App.pushHistory?.("separazione testo vettoriale");
+      const {vectorParts,...parent}=objects[0];
+      const pieces=vectorParts.map(part=>({
+        ...parent,...part,kind:"vector",label:"Tratto vettoriale",nativePdfGroupId:null
+      }));
+      pageInfo.nativePdfObjects=pageInfo.nativePdfObjects.flatMap(o=>o===objects[0] ? pieces : [o]);
+      pageInfo.nativePdfObjectsTotalDetected=pageInfo.nativePdfObjects.length;
+      App.invalidateNativePdfObjectSpatialIndex?.(pageInfo);
+      App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
+      App.setNativePdfObjectSelection(pieces.map(piece=>piece.id));
+      App.scheduleLocalBackup?.();
+      App.updateNativePdfInspector?.();
+      App.setStatus?.(`Testo separato in ${pieces.length} tratti. Premi Esc per selezionarne uno.`);
+      return true;
+    }
     if (!pageInfo || objects.length < 2) return false;
 
     if (groupState.isSingleGroup) {
@@ -1745,6 +1817,8 @@
     if (App.els?.nativePdfSelectionHint) {
       App.els.nativePdfSelectionHint.textContent = count > 1
         ? "Le maniglie trasformano l’intera selezione mantenendo invariati ordine e aspetto originali nel PDF."
+        : single?.vectorParts
+          ? "Scritta composta da tracciati. Puoi spostarla, ridimensionarla o separarne i tratti. I caratteri non sono copiabili."
         : single?.kind === "text"
           ? "Il testo viene trattato come un oggetto: font e colori originali restano invariati."
           : "Le maniglie modificano direttamente questo elemento nel content stream originale.";
@@ -1756,10 +1830,11 @@
     if (editButton) editButton.disabled = count === 0;
     if (deleteButton) deleteButton.disabled = count === 0;
     if (groupButton) {
-      groupButton.disabled = count < 2;
-      groupButton.classList.toggle("action-hidden", count < 2);
+      const canSplit = single?.vectorParts?.length > 1;
+      groupButton.disabled = count < 2 && !canSplit;
+      groupButton.classList.toggle("action-hidden", groupButton.disabled);
       const label = groupButton.querySelector(".action-label");
-      const ungroup = !!groupState?.isSingleGroup;
+      const ungroup = canSplit || !!groupState?.isSingleGroup;
       if (label) label.textContent = ungroup ? "Separa" : "Raggruppa";
       groupButton.title = ungroup
         ? "Separa gli oggetti PDF originali selezionati"
@@ -1803,7 +1878,7 @@
     return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
   }
 
-  function appendNativePdfPolygon(container, points, className, connector = null) {
+  function appendNativePdfPolygon(container, points, className, connector = null, open = false) {
     const namespace = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(namespace, "svg");
     svg.classList.add(className);
@@ -1826,7 +1901,8 @@
     halo.classList.add("native-pdf-frame-halo");
     halo.setAttribute("points", polygonPoints);
     svg.appendChild(halo);
-    const outline = document.createElementNS(namespace, "polygon");
+    const outline = document.createElementNS(namespace, open ? "polyline" : "polygon");
+    if (open) outline.style.fill="none";
     outline.classList.add("native-pdf-frame-outline");
     outline.setAttribute("points", polygonPoints);
     svg.appendChild(outline);
@@ -1937,13 +2013,13 @@
     if (!entries.length) return;
     context.beginPath();
     for (const entry of entries) {
-      const points = entry.corners || [];
-      if (points.length !== 4) continue;
+      const points = entry.stroke?.points || entry.corners || [];
+      if (points.length < 2) continue;
       context.moveTo((points[0].x - renderRect.x) * zoom, (points[0].y - renderRect.y) * zoom);
       for (let index = 1; index < points.length; index += 1) {
         context.lineTo((points[index].x - renderRect.x) * zoom, (points[index].y - renderRect.y) * zoom);
       }
-      context.closePath();
+      if (!entry.stroke) context.closePath();
     }
     context.strokeStyle = color;
     context.lineWidth = lineWidth;
@@ -2011,7 +2087,7 @@
       renderNativePdfObjectMap(entries, renderRect, visible, selectedIds, marqueeIds);
     } else {
       entries.sort((left, right) => App.compareNativePdfPaintOrder?.(left.object, right.object) || 0);
-      for (const { object, box, corners } of entries) {
+      for (const { object, box, corners, stroke } of entries) {
         const selected = selectedIds.has(object.id);
         const primary = App.state.selectedNativePdfObjectId === object.id;
         const marqueeCandidate = marqueeIds.has(object.id);
@@ -2026,11 +2102,15 @@
         node.style.top = `${(box.y - visible.y) * App.state.zoom}px`;
         node.style.width = `${Math.max(1, box.w * App.state.zoom)}px`;
         node.style.height = `${Math.max(1, box.h * App.state.zoom)}px`;
-        const nodePoints = corners.map(point => ({
+        // Let the stage perform the same precise hit test in both DOM and
+        // canvas mode. A diagonal must not capture its whole bounding box.
+        node.style.pointerEvents = "none";
+        if (App.state.hoverNativePdfObjectId===object.id) node.style.color="rgb(24,103,209)";
+        const nodePoints = (stroke?.points || corners).map(point => ({
           x: (point.x - box.x) * App.state.zoom,
           y: (point.y - box.y) * App.state.zoom
         }));
-        appendNativePdfPolygon(node, nodePoints, "native-pdf-object-frame");
+        appendNativePdfPolygon(node, nodePoints, "native-pdf-object-frame", null, !!stroke);
         node.addEventListener("mousedown", App.startNativePdfObjectMove);
         node.addEventListener("click", event => {
           event.preventDefault();

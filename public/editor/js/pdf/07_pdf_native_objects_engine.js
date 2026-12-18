@@ -15,7 +15,7 @@
     "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
     "W", "W*", "y", "'", "\""
   ]);
-  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 7;
+  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 8;
   const IDENTITY_MATRIX = Object.freeze([1, 0, 0, 1, 0, 0]);
   const editedBytesCache = new Map();
 
@@ -417,7 +417,7 @@
       if (!token || token.start >= end) break;
       index = token.end;
       if (token.raw.startsWith("(") || (token.raw.startsWith("<") && !token.raw.startsWith("<<"))) {
-        parts.push({ bytes: decodePdfStringBytes(token.raw) });
+        parts.push({ bytes: decodePdfStringBytes(token.raw), start:token.start, end:token.end });
       } else if (isNumericToken(token.raw)) {
         parts.push({ adjustment: Number(token.raw) });
       }
@@ -518,6 +518,72 @@
     textState.textMatrix = [...textState.lineMatrix];
   }
 
+  // Preserve both matrices: Td/T* are relative to the line origin whereas
+  // adjacent strings and TJ adjustments advance only the text cursor.
+  function textCursor(state) {
+    const [a,b,,,x,y] = state.lineMatrix;
+    const dx = state.textMatrix[4]-x, dy = state.textMatrix[5]-y;
+    const scale = (a*a+b*b)*state.fontSize*state.horizontalScale/100;
+    return {
+      line: [...state.lineMatrix],
+      adjustment: scale ? -1000*(dx*a+dy*b)/scale : 0
+    };
+  }
+
+  function recordTextPart(block, state, part, matrix, box, advance) {
+    const op = block.operation;
+    const array = op.name === "TJ";
+    const start = array ? op.operands.at(-1).start+part.start : op.start;
+    const end = array ? op.operands.at(-1).start+part.end : op.end;
+    const origin = App.transformPdfPoint(matrix,0,state.rise);
+    const length = Math.hypot(matrix[0],matrix[1]) || 1;
+    const ux = matrix[0]/length, uy = matrix[1]/length;
+    const height = Math.abs(state.fontSize)*Math.hypot(matrix[2],matrix[3]);
+    const style = [state.fontName,state.fontSize,state.horizontalScale,state.renderingMode,
+      state.rise,block.paintVersion,...matrix.slice(0,4)].join("|");
+    let run = block.runs.at(-1);
+    const dx = origin.x-(run?.tip.x || 0), dy = origin.y-(run?.tip.y || 0);
+    const gap = dx*ux+dy*uy;
+    if (!run || run.style!==style || Math.abs(dy*ux-dx*uy)>height*.22 ||
+        gap>height*.72 || gap < -height*.35) {
+      run = {
+        style, start, bounds:null,
+        cursor: op.name==="'" || op.name==='"' ? block.beforeShow : textCursor(state),
+        startsInArray:array
+      };
+      block.runs.push(run);
+    }
+    run.bounds = includeBox(run.bounds,box);
+    run.end = end;
+    run.endsInArray = array;
+    run.tip = App.transformPdfPoint(matrix,advance,state.rise);
+    return run;
+  }
+
+  function renderCursor(cursor) {
+    return cursor.line.map(formatPdfNumber).join(" ")+" Tm"+
+      (cursor.adjustment ? " ["+formatPdfNumber(cursor.adjustment)+"] TJ" : "");
+  }
+
+  function editTextRun(edit, original) {
+    const span = edit.textSpan;
+    const body = (span.startsInArray ? "[" : "")+original+(span.endsInArray ? "] TJ" : "");
+    const lines = [span.startsInArray ? "] TJ" : ""];
+    if (edit.deleted) {
+      lines.push(removeTextPaintPreservingState(body) ?? "", renderCursor(span.after));
+    } else {
+      const local = localTransformForCtm(edit.ctm,App.getNativePdfObjectTransform(edit));
+      // cm is not legal inside BT. Resume the exact line and character
+      // position on both sides, without resetting inherited font or colour.
+      lines.push("ET", local.map(formatPdfNumber).join(" ")+" cm",
+        "BT", renderCursor(span.before), body, "ET",
+        invertPdfMatrix(local).map(formatPdfNumber).join(" ")+" cm",
+        "BT", renderCursor(span.after));
+    }
+    if (span.endsInArray) lines.push("[");
+    return "\n"+lines.join("\n")+"\n";
+  }
+
   function showTextParts(textState, parts, ctm, fonts, textBlock) {
     for (const part of parts) {
       if (Number.isFinite(part.adjustment)) {
@@ -526,6 +592,7 @@
         continue;
       }
 
+      let run;
       const metrics = getTextStringMetrics(part.bytes || [], textState, fonts);
       const fontSize = Math.abs(Number(textState.fontSize) || 0);
       const rise = Number(textState.rise) || 0;
@@ -538,9 +605,11 @@
           metrics.ascent * fontSize + rise
         ]);
         textBlock.bounds = includeBox(textBlock.bounds, box);
+        run = recordTextPart(textBlock,textState,part,textToPage,box,metrics.advance);
       }
       if (textState.renderingMode >= 4) textBlock.unsafeClip = true;
       textState.textMatrix = App.multiplyPdfMatrices(textState.textMatrix, [1, 0, 0, 1, metrics.advance, 0]);
+      if (run) run.after = textCursor(textState);
     }
   }
 
@@ -627,8 +696,250 @@
     return (hash >>> 0).toString(36);
   }
 
-  function finalizeNativeCandidates(source, operators, candidates, scopes, streamIndex) {
-    const scopeMap = new Map(scopes.map(scope => [scope.id, scope]));
+  // A single S can paint hundreds of independent CAD pen strokes. Keep fills
+  // (holes), clipping paths and paths with interleaved state changes atomic.
+  function strokeCandidates(candidate, operators, pad, clipBounds) {
+    if (candidate.requiresIsolatedScope || !/^[Ss]$/.test(candidate.originalOperator)) return [candidate];
+    const strokes = [];
+    let stroke;
+    for (let i = candidate.startOperatorIndex; i < candidate.endOperatorIndex; i++) {
+      const op = operators[i];
+      if (!PATH_BUILD_OPERATORS.has(op.name)) return [candidate];
+      if (op.name === "m" || op.name === "re") {
+        stroke = { start: op.start, index: i, points: [], bounds: null };
+        strokes.push(stroke);
+      }
+      if (!stroke) return [candidate];
+      const add = (x, y) => {
+        const point = App.transformPdfPoint(candidate.ctm, x, y);
+        stroke.bounds = includePoint(stroke.bounds, point);
+        stroke.points.push(point.x, point.y);
+      };
+      const [x,y,a,b,c,d] = numericOperands(op);
+      if (op.name === "m" || op.name === "l") add(x,y);
+      else if (op.name === "re") {
+        add(x,y); add(x+a,y); add(x+a,y+b); add(x,y+b); add(x,y);
+        stroke.rect = true;
+      } else if (op.name === "h") stroke.points.push(...stroke.points.slice(0,2));
+      else {
+        const [px,py] = stroke.points.slice(-2);
+        const end = op.name === "c" ? [c,d] : [a,b];
+        const control1 = op.name === "v" ? {x:px,y:py} : App.transformPdfPoint(candidate.ctm,x,y);
+        const control2 = App.transformPdfPoint(candidate.ctm,a,b);
+        const last = App.transformPdfPoint(candidate.ctm,...end);
+        // Flatten only the picking geometry. Original Bézier operators stay intact.
+        for (let step=1; step<=16; step++) {
+          const t=step/16, u=1-t;
+          const interpolate = (p,key) => u**3*p + 3*u*u*t*control1[key] + 3*u*t*t*control2[key] + t**3*last[key];
+          const point={x:interpolate(px,"x"), y:interpolate(py,"y")};
+          stroke.bounds=includePoint(stroke.bounds,point);
+          stroke.points.push(point.x,point.y);
+        }
+      }
+    }
+    const result = [];
+    for (const [i, part] of strokes.entries()) {
+      if (!part.bounds || part.points.length < 4) continue;
+      const next = strokes[i+1];
+      const b = part.bounds;
+      const bbox = boundsToBox(intersectBounds({
+        minX:b.minX-pad, minY:b.minY-pad, maxX:b.maxX+pad, maxY:b.maxY+pad
+      },clipBounds));
+      if (!bbox) continue;
+      if (!next && candidate.originalOperator === "s") part.points.push(...part.points.slice(0,2));
+      const split = strokes.length > 1;
+      result.push({
+        ...candidate, bbox,
+        order: split ? candidate.order + "." + i : candidate.order,
+        start:part.start, end:next ? operators[next.index-1].end : candidate.end,
+        startOperatorIndex:part.index, endOperatorIndex:next ? next.index-1 : candidate.endOperatorIndex,
+        extra:{
+          strokePoints:part.points, strokeRadius:pad, penVersion:candidate.penVersion,
+          ...(part.rect ? { strokeRect:true } : {}),
+          ...(split ? { strokePart: next ? "inner" : "last" } : {})
+        }
+      });
+    }
+    return result;
+  }
+
+  // Recognise runs of pen lettering, without inferring Unicode. Each selection
+  // owns only its original intervals, never the material between those intervals.
+  function groupCadLettering(objects) {
+    const groups = new Map(), used = new Set();
+    const positions = new Map(objects.map((object,index)=>[object,index]));
+    function collect(items) {
+      items.sort((a,b) => a.rangeStart-b.rangeStart);
+      const first = items[0];
+      let bboxPdf = boundsToBox(items.reduce((bounds,o) => includeBox(bounds,o.bboxPdf), null));
+      if (first.strokePoints && items.length>2 && bboxPdf.w>bboxPdf.h*1.5) {
+        const {x,y,w,h} = bboxPdf;
+        const last = positions.get(items.at(-1));
+        // Include small inner dots drawn between the other pen strokes, and
+        // compact filled superscripts immediately following the run.
+        const members = new Set(items);
+        for (let i=positions.get(first)+1; i<=Math.min(last+6,objects.length-1); i++) {
+          const o=objects[i], b=o.bboxPdf;
+          if (members.has(o) || used.has(o)) continue;
+          if (i<=last) {
+            if (o.penVersion!==first.penVersion || o.strokeRadius!==first.strokeRadius || b.w>h*.25 || b.h>h*.25 ||
+                b.x<x || b.x+b.w>x+w || b.y<y || b.y+b.h>y+h) continue;
+          } else if (!/^f\*?$/i.test(o.originalOperator) || b.x<x+w || b.x+b.w>x+w+h*.6 ||
+              b.y<y+h*.45 || b.y+b.h>y+h*1.15) break;
+          items.push(o);
+          bboxPdf=boundsToBox(includeBox(boxToBounds(bboxPdf),b));
+        }
+        items.sort((a,b)=>a.rangeStart-b.rangeStart);
+      }
+      const vectorParts = items.map(({rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,
+        originalOperator,strokePoints,strokeRadius,bboxPdf,id}) => ({
+        rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator,strokePoints,strokeRadius,bboxPdf,id
+      }));
+      groups.set(first, {
+        ...first, id:first.id+"-lettering", kind:"text", label:"Testo vettoriale",
+        strokePoints:undefined, strokePart:undefined, strokeRadius:undefined,
+        bboxPdf, vectorParts
+      });
+      items.forEach(item => used.add(item));
+    }
+
+    const pens = new Map();
+    const dividers = objects.filter(o=>o.strokePoints?.length===4 && o.bboxPdf.h>o.bboxPdf.w*6)
+      .map(o=>o.bboxPdf).sort((a,b)=>a.x-b.x);
+    function separates(row,item) {
+      let lo=0, hi=dividers.length;
+      while(lo<hi) {
+        const mid=(lo+hi)>>1;
+        if(dividers[mid].x<row.right) lo=mid+1;
+        else hi=mid;
+      }
+      for(let i=lo; i<dividers.length && dividers[i].x<item.x; i++) {
+        const d=dividers[i];
+        if(d.y<=row.bottom && d.y+d.h>=row.top) return true;
+      }
+      return false;
+    }
+    for (const [index, o] of objects.entries()) {
+      if (!o.strokePoints || o.strokeRect) continue;
+      const {x,y,w,h} = o.bboxPdf;
+      const r = o.strokeRadius;
+      // A single filled character inside a circular reference balloon.
+      if (o.strokePoints.length >= 24 && Math.abs(w-h) < w*0.07 && w > 8) {
+        const cx=x+w/2, cy=y+h/2;
+        const ring=o.strokePoints.every((v,i,p) => i%2 || Math.abs(Math.hypot(v-cx,p[i+1]-cy)-w/2+r)<w*0.055);
+        const inside=[];
+        for (let j=index+1; ring && j<objects.length && j<=index+32; j++) {
+          const obj=objects[j], b=obj.bboxPdf;
+          if (!/^([fF]|f\*)$/.test(obj.originalOperator) || b.x<x+.17*w || b.y<y+.17*h ||
+              b.x+b.w>x+.83*w || b.y+b.h>y+.83*h) break;
+          inside.push(obj);
+        }
+        const ink=boundsToBox(inside.reduce((bounds,item)=>includeBox(bounds,item.bboxPdf),null));
+        if (ink && ink.h>h*.25 && ink.w>w*.15 && Math.abs(ink.x+ink.w/2-cx)<w*.1 &&
+            Math.abs(ink.y+ink.h/2-cy)<h*.1 && inside.length>1) collect(inside);
+      }
+      if (Math.max(w,h)>Math.min(72,86*r)) continue;
+      if (!pens.has(r)) pens.set(r,[]);
+      pens.get(r).push(o);
+    }
+
+    for (const [radius,pen] of pens) {
+      if (pen.length<4) continue;
+      // Find recurring letter heights for this pen. Exclude long rules,
+      // hatch strokes, isolated decorations and mechanical outlines.
+      const heights=new Map();
+      for (const o of pen) {
+        const {w,h}=o.bboxPdf;
+        if (h<radius*8 || w>h*1.1 || o.strokePoints.length<6) continue;
+        const key=Math.round(h/(radius*1.5));
+        heights.set(key,(heights.get(key)||0)+1);
+      }
+      const peaks=[...heights].filter(([,n])=>n>=3).map(([k])=>k*radius*1.5);
+      if (!peaks.length) continue;
+      const regular=pen.filter(o=>o.strokePoints.length>=6 && o.bboxPdf.w<=o.bboxPdf.h*1.1 &&
+        peaks.some(h=>Math.abs(o.bboxPdf.h-h)<h*.12));
+      const dense=regular.length>=14 && regular.length>pen.length*.34;
+
+      function scan(vertical) {
+        const rows=[];
+        const strokes=pen.filter(o=>!used.has(o)).map(o=>{
+          const {x,y,w,h}=o.bboxPdf;
+          return vertical ? {o,x:y,y:x,w:h,h:w} : {o,x,y,w,h};
+        }).sort((a,b)=>a.x-b.x || b.h-a.h);
+        let active=[];
+        for (const item of strokes) {
+          const {x,y,w,h}=item;
+          if (w>radius*48 || h>radius*80) continue;
+          let best=null, score=Infinity;
+          active=active.filter(row=>x-row.right<=Math.max(row.size,h)*1.32);
+          // On very dense hatch drawings, prefer individual vectors over
+          // expensive guesses across hundreds of concurrent baselines.
+          if (active.length > 256) return;
+          for (const row of active) {
+            const size=Math.max(h,row.size);
+            const gap=x-row.right;
+            const bottom=Math.min(row.bottom,y), top=Math.max(row.top,y+h);
+            const offset=Math.abs((y+h/2)-(row.top+row.bottom)/2);
+            if (top-bottom>size*1.46 || offset>size*.77 || gap>size*1.32 ||
+                (gap>size*.45 && Math.min(h,row.size)<size*.27 && w>size*.7 && y<row.top-size*.3)) continue;
+            const last=row.items.at(-1).o;
+            if (last.penVersion!==item.o.penVersion) continue;
+            if (gap>0 && (Math.abs(last.rangeEnd-item.o.rangeStart)>2000 ||
+                (!vertical && separates(row,item)))) continue;
+            const distance=Math.max(0,gap)+offset;
+            if (distance<score) { score=distance; best=row; }
+          }
+          if (!best) {
+            best={left:x,right:x,bottom:y,top:y+h,size:h,items:[]};
+            rows.push(best);
+            active.push(best);
+          }
+          best.items.push(item);
+          best.right=Math.max(best.right,x+w);
+          best.bottom=Math.min(best.bottom,y);
+          best.top=Math.max(best.top,y+h);
+          best.size=Math.max(best.size,h);
+        }
+        // Dots, accents and crossbars can precede their stems in drawing order.
+        if (!vertical && dense) {
+          const marks=rows.filter(row=>row.size<radius*7);
+          const bases=rows.filter(row=>row.size>=radius*7);
+          let cursor=0;
+          for (const mark of marks) {
+            while(cursor<bases.length && bases[cursor].right<mark.left-radius*5) cursor++;
+            for(let i=cursor;i<bases.length && bases[i].left<mark.right+radius*5;i++) {
+              const base=bases[i];
+              if (mark.items[0].o.penVersion!==base.items[0].o.penVersion || mark.left<base.left-radius*5 || mark.right>base.right+radius*5 ||
+                  mark.bottom<base.bottom-base.size*.27 || mark.top>base.top+base.size*.27) continue;
+              for (const item of mark.items) base.items.push(item);
+              mark.items=[];
+              break;
+            }
+          }
+        }
+        for (const row of rows) {
+          if (row.items.length===2 && row.items.every(t=>t.o.strokePoints.length>24 &&
+              Math.abs(t.w-t.h)<t.w*.1 && Math.abs(t.x+t.w/2-(row.left+row.right)/2)<radius)) continue;
+          if (row.items.some(t=>used.has(t.o))) continue;
+          const size=row.top-row.bottom;
+          const major=row.items.filter(t=>t.h>=size*.52 && t.w<=size*1.1 && t.o.strokePoints.length>=6);
+          const aligned=major.filter(t=>peaks.some(h=>Math.abs(t.h-h)<h*.15));
+          if (vertical) {
+            if (!dense || aligned.length<4 || row.right-row.left<size*3) continue;
+          } else if (dense) {
+            if (!major.length || (!aligned.length && major.length<2)) continue;
+          } else if (aligned.length<3 || row.right-row.left<size*1.5 ||
+                     major.length<row.items.length*.45 || row.items.some(t=>t.w>size*1.15)) continue;
+          collect(row.items.map(t=>t.o));
+        }
+      }
+      scan(true);
+      scan(false);
+    }
+    return objects.filter(o=>!used.has(o)||groups.has(o)).map(o=>groups.get(o)||o);
+  }
+
+  function finalizeNativeCandidates(source, operators, candidates, scopeMap, streamIndex) {
     const finalized = [];
 
     for (const candidate of candidates) {
@@ -643,7 +954,7 @@
         .reverse();
 
       for (const scope of candidateScopes) {
-        if (scope.hasText || scope.drawables.size !== 1) continue;
+        if (candidate.extra?.strokePart || scope.hasText || scope.drawables.size !== 1) continue;
         rangeStart = scope.start;
         rangeEnd = scope.end;
         ctmAtRangeStart = scope.ctmBefore;
@@ -656,7 +967,10 @@
       // Wrapping that path alone would let its clip leak onto neighbouring content.
       if (candidate.requiresIsolatedScope && !isolatedByScope) continue;
 
-      if (!isolatedByScope && !pathRangeCanBeWrapped(operators, candidate.startOperatorIndex, candidate.endOperatorIndex)) {
+      // Split text runs already exclude q/Q and cm. Scanning the entire BT
+      // block once per run would make long multi-line pages quadratic.
+      if (!isolatedByScope && !candidate.extra?.textSpan &&
+          !pathRangeCanBeWrapped(operators, candidate.startOperatorIndex, candidate.endOperatorIndex)) {
         continue;
       }
 
@@ -684,7 +998,8 @@
         txPdf: 0,
         tyPdf: 0,
         deleted: false,
-        originalOperator: candidate.originalOperator || null
+        originalOperator: candidate.originalOperator || null,
+        ...candidate.extra
       });
     }
 
@@ -696,14 +1011,14 @@
   }
 
   App.analyzeNativePdfContentStream = function analyzeNativePdfContentStream(source, xObjects = new Map(), streamIndex = 0, fonts = new Map(), options = {}) {
-    const tokenized = App.tokenizeNativePdfContent(source);
+    const tokenized = options.tokenized || App.tokenizeNativePdfContent(source);
     if (tokenized.unsupported) {
       return { objects: [], unsupported: true, reason: tokenized.reason };
     }
 
     const initialState = options.initialState || {};
     const operators = tokenized.operators;
-    const scopes = [];
+    const scopesById = new Map();
     const scopeStack = [];
     const candidates = [];
     const graphicsStack = Array.isArray(initialState.graphicsStack)
@@ -721,6 +1036,7 @@
     let path = null;
     let clipPending = false;
     let candidateOrder = 0;
+    let penVersion = 0;
     let textCandidateOrder = 0;
     let textState = createTextState(initialState.textState);
     let textBlock = null;
@@ -731,7 +1047,7 @@
 
     const addCandidateToScopes = (candidate, scopeIds) => {
       for (const id of scopeIds) {
-        const scope = scopes.find(item => item.id === id);
+        const scope = scopesById.get(id);
         scope?.drawables.add(candidate.order);
       }
     };
@@ -751,6 +1067,8 @@
           ctm: [...ctm],
           scopeIds: scopeStack.map(scope => scope.id),
           bounds: null,
+          runs: [],
+          paintVersion: 0,
           unsafeClip: false
         };
         path = null;
@@ -770,8 +1088,25 @@
             bbox: boundsToBox(textBlock.bounds),
             originalOperator: "BT … ET"
           };
-          candidates.push(candidate);
-          addCandidateToScopes(candidate, candidate.scopeIds);
+          const runs = textBlock.runs;
+          if (runs.length<2 || textBlock.keepTogether) {
+            candidates.push(candidate);
+            addCandidateToScopes(candidate, candidate.scopeIds);
+          } else {
+            for (const [index,run] of runs.entries()) {
+              const piece = {
+                ...candidate, order:candidate.order+"."+index,
+                start:run.start, end:run.end, bbox:boundsToBox(run.bounds),
+                originalOperator:"text-run",
+                extra:{textSpan:{
+                  before:run.cursor, after:run.after,
+                  startsInArray:run.startsInArray, endsInArray:run.endsInArray
+                }}
+              };
+              candidates.push(piece);
+              addCandidateToScopes(piece,piece.scopeIds);
+            }
+          }
         }
         inText = false;
         textBlock = null;
@@ -780,6 +1115,10 @@
       }
 
       if (inText) {
+        textBlock.operation = operation;
+        if (name==="'" || name==='"') textBlock.beforeShow = textCursor(textState);
+        if (/^(?:rg|RG|k|K|g|G|scn?|SCN?|gs|BDC|BMC|EMC)$/.test(name)) textBlock.paintVersion++;
+        if (name==="q" || name==="Q" || name==="cm") textBlock.keepTogether = true;
         updateTextState(operation, textState, ctm, fonts, textBlock);
         continue;
       }
@@ -792,14 +1131,14 @@
           textState: snapshotTextState(textState)
         });
         const scope = {
-          id: `scope-${streamIndex}-${operation.start}-${scopes.length}`,
+          id: `scope-${streamIndex}-${operation.start}-${scopesById.size}`,
           start: operation.start,
           end: -1,
           ctmBefore: [...ctm],
           hasText: false,
           drawables: new Set()
         };
-        scopes.push(scope);
+        scopesById.set(scope.id,scope);
         scopeStack.push(scope);
         continue;
       }
@@ -830,6 +1169,8 @@
         if (Number.isFinite(value)) lineWidth = Math.max(0, value);
         continue;
       }
+
+      if (/^(RG|G|K|CS|SCN?|gs|BDC|BMC|EMC)$/.test(name)) penVersion++;
 
       if (name === "W" || name === "W*") {
         clipPending = true;
@@ -908,10 +1249,13 @@
               scopeIds: path.scopeIds,
               bbox,
               originalOperator: name,
+              penVersion,
               requiresIsolatedScope: !!path.hasClip
             };
-            candidates.push(candidate);
-            addCandidateToScopes(candidate, candidate.scopeIds);
+            for (const part of strokeCandidates(candidate, operators, pad, clipBounds)) {
+              candidates.push(part);
+              addCandidateToScopes(part, part.scopeIds);
+            }
           }
         }
         if (path.hasClip && path.bounds) clipBounds = intersectBounds(clipBounds, path.bounds);
@@ -993,7 +1337,7 @@
 
     for (const scope of scopeStack) scope.end = -1;
     return {
-      objects: finalizeNativeCandidates(source, operators, candidates, scopes, streamIndex),
+      objects: groupCadLettering(finalizeNativeCandidates(source, operators, candidates, scopesById, streamIndex)),
       unsupported: false,
       reason: null,
       finalState: {
@@ -1114,8 +1458,32 @@
         }
       }
 
+      // CID fonts encode advances as either consecutive widths or ranges.
+      if (codeBytes===2) {
+        const list=getDictionaryEntry(metricsSource, "W", libs);
+        let i=0;
+        while (i<(list?.size?.() || 0) && widths.size<65536) {
+          const start=getPdfNumericValue(list.lookup(i++));
+          const next=list.lookup(i++);
+          if (!Number.isInteger(start) || start<0 || start>65535) break;
+          if (next instanceof libs.PDFArray) {
+            for(let j=0; j<next.size() && start+j<65536; j++) widths.set(start+j,getPdfNumericValue(next.lookup(j)));
+          } else {
+            const end=getPdfNumericValue(next);
+            const width=getPdfNumericValue(list.lookup(i++));
+            if (!Number.isInteger(end) || end<start || end>65535) break;
+            for(let code=start; code<=end; code++) widths.set(code,width);
+          }
+        }
+      } else if (!widths.size && libs.StandardFontEmbedder && Object.values(libs.StandardFonts || {}).includes(baseFont.slice(1))) {
+        const standard=libs.StandardFontEmbedder.for(baseFont.slice(1));
+        for (let code=32;code<=126;code++) {
+          try { widths.set(code,standard.widthOfTextAtSize(String.fromCharCode(code),1000)); }
+          catch { /* Symbol or unavailable encoding */ }
+        }
+      }
       const defaultWidth = getPdfNumericValue(getDictionaryEntry(metricsSource, "DW", libs))
-        ?? descriptorMetrics.missingWidth;
+        ?? (codeBytes===2 ? 1000 : descriptorMetrics.missingWidth);
       metadata.set(resourceName.toString(), {
         subtype,
         baseFont,
@@ -1215,9 +1583,16 @@
     const objects = [];
     let analysisState = null;
 
-    for (const record of streams) {
-      const source = pdfBytesToString(record.bytes);
+    // PDF /Contents arrays form one logical sequence, even across a move,
+    // a line or an open text object. Keep legacy offsets for single streams.
+    const joined = streams.length > 1 ? streams.map(record => pdfBytesToString(record.bytes)).join("\n") : null;
+    const tokenized = joined !== null ? App.tokenizeNativePdfContent(joined) : null;
+    const records = tokenized && !tokenized.unsupported
+      ? [{ streamIndex: 0, joined, tokenized }] : streams;
+    for (const record of records) {
+      const source = record.joined ?? pdfBytesToString(record.bytes);
       const result = App.analyzeNativePdfContentStream(source, xObjects, record.streamIndex, fonts, {
+        tokenized: record.tokenized,
         initialState: analysisState,
         pageBox
       });
@@ -1225,7 +1600,10 @@
         warnings.push(`Flusso ${record.streamIndex + 1}: immagine inline non terminata o ambigua; gli altri flussi restano disponibili.`);
         continue;
       }
-      for (const object of result.objects) objects.push(object);
+      for (const object of result.objects) {
+        if (record.joined != null) object.joinedStreams = true;
+        objects.push(object);
+      }
       analysisState = result.finalState || analysisState;
     }
 
@@ -1356,7 +1734,13 @@
     if (!page) throw new Error("Pagina PDF non disponibile durante la modifica.");
     const streams = getPageContentStreams(page, libs);
     const editsByStream = new Map();
-    for (const edit of edits) {
+    const joined = edits.some(edit => edit.joinedStreams);
+    if (joined && edits.some(edit => !edit.joinedStreams || edit.streamIndex !== 0)) {
+      throw new Error("Analisi degli oggetti PDF incompatibili.");
+    }
+    const parts = edits.flatMap(edit => edit.vectorParts
+      ? edit.vectorParts.map(part => ({ ...edit, ...part })) : [edit]);
+    for (const edit of parts) {
       if (!editsByStream.has(edit.streamIndex)) editsByStream.set(edit.streamIndex, []);
       editsByStream.get(edit.streamIndex).push(edit);
     }
@@ -1364,11 +1748,12 @@
     for (const [streamIndex, streamEdits] of editsByStream.entries()) {
       const record = streams[streamIndex];
       if (!record) throw new Error("Il content stream originale non corrisponde più alla pagina.");
-      const source = pdfBytesToString(record.bytes);
+      const source = joined ? streams.map(item => pdfBytesToString(item.bytes)).join("\n") : pdfBytesToString(record.bytes);
 
       const sorted = [...streamEdits].sort((left, right) => right.rangeStart - left.rangeStart);
       let previousStart = source.length + 1;
-      let modified = source;
+      const chunks = [];
+      let tail = source.length;
 
       for (const edit of sorted) {
         if (edit.streamLength !== source.length || edit.rangeStart < 0 || edit.rangeEnd > source.length || edit.rangeStart >= edit.rangeEnd) {
@@ -1382,7 +1767,14 @@
         }
 
         let replacement = getDeletedNativePdfReplacement(edit, originalSegment);
-        if (!edit.deleted) {
+        // Finish earlier subpaths before changing the CTM. An erased final
+        // close-and-stroke must not close the preceding open subpath.
+        if (edit.textSpan) replacement = editTextRun(edit,originalSegment);
+        else if (edit.strokePart && edit.deleted) replacement = edit.strokePart === "last" ? "\nS\n" : "\n";
+        else if (edit.strokePart) {
+          const local = localTransformForCtm(edit.ctm, App.getNativePdfObjectTransform(edit));
+          replacement = `\nS\nq\n${local.map(formatPdfNumber).join(" ")} cm\n${originalSegment}\n${edit.strokePart === "inner" ? "S" : ""}\nQ\n`;
+        } else if (!edit.deleted) {
           const local = localTransformForCtm(edit.ctm, App.getNativePdfObjectTransform(edit));
           const restore = invertPdfMatrix(local);
           replacement = `\n${[
@@ -1394,10 +1786,13 @@
           ].join("\n")}\n`;
         }
 
-        modified = `${modified.slice(0, edit.rangeStart)}${replacement}${modified.slice(edit.rangeEnd)}`;
+        chunks.push(source.slice(edit.rangeEnd,tail),replacement);
+        tail = edit.rangeStart;
         previousStart = edit.rangeStart;
       }
 
+      chunks.push(source.slice(0,tail));
+      const modified = chunks.reverse().join("");
       const newDict = record.stream.dict.clone(doc.context);
       newDict.delete(libs.PDFName.of("Filter"));
       newDict.delete(libs.PDFName.of("DecodeParms"));
@@ -1405,7 +1800,8 @@
       const replacementStream = libs.PDFRawStream.of(newDict, pdfStringToBytes(modified));
       const replacementRef = doc.context.register(replacementStream);
 
-      if (record.holder instanceof libs.PDFArray) record.holder.set(record.index, replacementRef);
+      if (joined) page.node.set(libs.PDFName.of("Contents"), replacementRef);
+      else if (record.holder instanceof libs.PDFArray) record.holder.set(record.index, replacementRef);
       else record.holder.set(libs.PDFName.of("Contents"), replacementRef);
     }
 

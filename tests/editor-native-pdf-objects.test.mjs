@@ -1002,3 +1002,122 @@ test("loads the native object tool without creating editor annotations", async (
   assert.match(project, /nativePdfObjects/);
   assert.match(backup, /transformPdf/);
 });
+
+async function drawingDocument(...sources) {
+  const doc = await PDFLib.PDFDocument.create();
+  const page = doc.addPage([600, 500]);
+  const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+  page.node.setFontDictionary(PDFLib.PDFName.of("F"), font.ref);
+  const refs = sources.map(source => doc.context.register(doc.context.flateStream(source)));
+  page.node.set(PDFLib.PDFName.of("Contents"), doc.context.obj(refs));
+  return PDFLib.PDFDocument.load(await doc.save());
+}
+
+test("pen strokes crossing stream boundaries stay independently editable", async () => {
+  const app = await loadNativeEngine();
+  const doc = await drawingDocument("q 2 w 10 10 m 20 20 l", "30 40 l 100 100 m 150 140 l 250 220 m 290 240 l s Q");
+  const {objects} = app.inspectNativePdfPageInDocument(doc);
+  assert.equal(objects.length, 3);
+  assert.equal(objects[0].strokePoints.length, 6);
+  assert.ok(objects[0].bboxPdf.w < 23);
+  app.setNativePdfObjectTransform(objects[1], [1,0,0,1,7,0]);
+  objects[2].deleted = true;
+  app.applyNativePdfObjectsToDocument(doc, 0, objects);
+  const reload = await PDFLib.PDFDocument.load(await doc.save());
+  const after = app.inspectNativePdfPageInDocument(reload).objects;
+  assert.equal(after.length, 2);
+  assert.equal(after[0].bboxPdf.x, objects[0].bboxPdf.x);
+  assert.equal(after[1].bboxPdf.x, objects[1].bboxPdf.x + 7);
+  assert.doesNotMatch(decodePageContent(reload), /290 240 l/);
+});
+
+test("compound fills, clipping and state changes do not become independent strokes", async () => {
+  const app = await loadNativeEngine();
+  for (const stream of [
+    "10 10 80 80 re 30 30 20 20 re f*",
+    "q 10 10 80 80 re 30 30 20 20 re W S Q",
+    "10 10 m 20 20 l 2 w 130 130 m 140 140 l S",
+  ]) assert.equal(app.analyzeNativePdfContentStream(stream).objects.length, 1);
+});
+
+test("keeps adjacent fragments together and separates labels, styles, lines and TJ columns", async () => {
+  const app = await loadNativeEngine();
+  const doc = await drawingDocument([
+    "BT /F 12 Tf 16 TL 20 400 Td (Label) Tj ( one) Tj",
+    "200 0 Td (Second) Tj T* (Below) Tj",
+    "1 0 0 1 20 300 Tm [(A) -30 (B) -5000 (C)] TJ",
+    "1 0 0 rg (Red) Tj ET"
+  ].join("\n"));
+  const {objects} = app.inspectNativePdfPageInDocument(doc);
+  assert.equal(objects.length, 6);
+  assert.ok(objects.every(o => o.kind === "text" && o.textSpan));
+  assert.equal(objects[1].bboxPdf.x, 220);
+  assert.equal(objects[2].bboxPdf.y, objects[1].bboxPdf.y - 16);
+  assert.ok(objects[4].bboxPdf.x > objects[3].bboxPdf.x + 60);
+  app.setNativePdfObjectTransform(objects[1], [1,0,0,1,40,0]);
+  objects[3].deleted = true;
+  app.applyNativePdfObjectsToDocument(doc, 0, objects);
+  const source = decodePageContent(doc);
+  assert.doesNotMatch(source, /\(A\)|\(B\)/);
+  assert.match(source, /\(C\)/);
+  const after = app.inspectNativePdfPageInDocument(doc).objects;
+  assert.equal(after.length, 5);
+  assert.equal(after[1].bboxPdf.x, 260);
+  for (const [i,j] of [[0,0],[2,2],[3,4],[4,5]]) {
+    assert.ok(Math.abs(after[i].bboxPdf.x - objects[j].bboxPdf.x) < 0.001);
+    assert.ok(Math.abs(after[i].bboxPdf.y - objects[j].bboxPdf.y) < 0.001);
+  }
+});
+
+test("rotated text splits along its own baseline and keeps clipping text protected", async () => {
+  const app = await loadNativeEngine();
+  const source = "BT /F 12 Tf 0 1 -1 0 120 30 Tm (AB) Tj 0 1 -1 0 120 180 Tm (CD) Tj ET";
+  const objects = app.analyzeNativePdfContentStream(source).objects;
+  assert.equal(objects.length,2);
+  assert.equal(objects[1].bboxPdf.y,180);
+  assert.equal(app.analyzeNativePdfContentStream(source.replace("BT","BT 7 Tr")).objects.length,0);
+});
+
+test("CAD runs respect cell borders, preserve unrelated paths, and split back into strokes", async () => {
+  const app = await loadNativeEngine();
+  const glyph = x => `${x} 60 m ${x+2} 68 l ${x+4} 60 l`;
+  const doc = await drawingDocument("0.8 w "+[10,16,22].map(glyph).join(" ")+
+    " 29 40 m 29 80 l "+[32,38,44].map(glyph).join(" ")+" S");
+  const {objects} = app.inspectNativePdfPageInDocument(doc);
+  assert.equal(objects.length,3);
+  assert.deepEqual([...objects.map(o=>o.kind)], ["text","vector","text"]);
+  assert.equal(objects[0].vectorParts.length,3);
+  objects[0].deleted=true;
+  app.applyNativePdfObjectsToDocument(doc,0,objects);
+  const content = decodePageContent(doc);
+  assert.doesNotMatch(content,/10 60 m/);
+  assert.match(content,/29 40 m 29 80 l/);
+  assert.match(content,/32 60 m/);
+  const page = { nativePdfObjects: objects, nativePdfViewportTransform: [1,0,0,1,0,0] };
+  const ui = await loadNativeUi(page);
+  ui.selectNativePdfObject(objects[2].id);
+  assert.equal(ui.toggleSelectedNativePdfObjectGroup(),true);
+  assert.equal(ui.getSelectedNativePdfObjects().length,3);
+  assert.ok(ui.getSelectedNativePdfObjects().every(o=>!o.vectorParts && o.kind==="vector"));
+});
+
+test("clicks and crossing windows test actual strokes including transformed outlines", async () => {
+  const engine = await loadNativeEngine();
+  const objects = engine.analyzeNativePdfContentStream("10 10 m 90 90 l 10 15 m 90 95 l S 0 0 120 120 re S").objects;
+  const page = { nativePdfObjects: objects, nativePdfViewportTransform: [1,0,0,1,0,0] };
+  const ui = await loadNativeUi(page);
+  await ui.buildNativePdfObjectSpatialIndex(page);
+  assert.equal(ui.findNativePdfObjectAtPoint({x:50,y:50}),objects[0]);
+  assert.equal(ui.findNativePdfObjectAtPoint({x:50,y:55}),objects[1]);
+  assert.equal(ui.findNativePdfObjectAtPoint({x:25,y:70}),null);
+  const crossing = (x,y) => ui.getNativePdfObjectMarqueeCandidateIds({
+    nativePdfObjects:true, start:{x:x+2,y:y-2}, current:{x:x-2,y:y+2}
+  });
+  assert.equal(crossing(25,70).length,0);
+  assert.equal(crossing(50,50)[0],objects[0].id);
+  engine.setNativePdfObjectTransform(objects[0],[0,1,-1,0,100,0]);
+  ui.invalidateNativePdfObjectSpatialIndex(page);
+  await ui.buildNativePdfObjectSpatialIndex(page);
+  assert.equal(ui.findNativePdfObjectAtPoint({x:30,y:70}),objects[0]);
+  assert.equal(ui.findNativePdfObjectAtPoint({x:30,y:30},page,{tolerance:1}),null);
+});
