@@ -83,7 +83,7 @@
     <div class="crumbs"></div><input type="search" placeholder="Cerca nella cartella" aria-label="Cerca nella cartella">
     <button data-close aria-label="Chiudi">✕</button></div>
    <div class="body">
-    <div class="folders"><small>CARTELLE AUTORIZZATE</small><div class="tree"></div>
+    <div class="folders"><small>APRI DA</small><div class="locations"></div><small>CARTELLE AUTORIZZATE</small><div class="tree"></div>
      <small>Accesso in sola lettura</small><button data-add>＋ Aggiungi cartella</button></div>
     <div class="center"><div class="heading"><strong></strong><small></small><div class="mode">
      <button data-grid>⊞ Anteprime</button><button data-list>☰ Elenco</button></div></div>
@@ -353,8 +353,14 @@
       queue = [];
       items.replaceChildren();
       items.className = "items " + (grid ? "grid" : "list");
-      items.style.setProperty("--tile", (225 * zoom) / 100 + "px");
-      items.style.setProperty("--art", (170 * zoom) / 100 + "px");
+      items.style.setProperty(
+        "--tile",
+        (zoom < 100 ? 145 + (zoom - 50) * 1.6 : (225 * zoom) / 100) + "px",
+      );
+      items.style.setProperty(
+        "--art",
+        (zoom < 100 ? 105 + (zoom - 50) * 1.3 : (170 * zoom) / 100) + "px",
+      );
       $("[data-grid]").classList.toggle("active", grid);
       $("[data-list]").classList.toggle("active", !grid);
       $(".tips").textContent =
@@ -640,9 +646,13 @@
       roots.push(n);
       return n;
     }
-    $("[data-add]").onclick = async () => {
+    async function chooseFolder(startIn) {
       try {
-        const handle = await window.showDirectoryPicker({ mode: "read" });
+        const handle = await window.showDirectoryPicker(
+          startIn
+            ? { mode: "read", startIn, id: "folder-" + startIn }
+            : { mode: "read" },
+        );
         for (const n of roots)
           if (await n.handle.isSameEntry(handle)) return navigate(n);
         const entry = { id: App.uid(), handle };
@@ -655,12 +665,75 @@
           message("Cartella disponibile solo per questa sessione.");
         }
       } catch (e) {
-        if (e.name !== "AbortError")
+        if (e.name === "AbortError" && startIn)
+          message(
+            "Nessuna cartella aperta. Se il browser limita l’accesso, seleziona una sottocartella o usa File accanto al percorso.",
+          );
+        else if (e.name !== "AbortError")
           message(
             "Impossibile aggiungere la cartella. Puoi scegliere singoli file.",
           );
       }
-    };
+    }
+    $("[data-add]").onclick = () => chooseFolder();
+    for (const [place, label] of [
+      ["desktop", "Desktop"],
+      ["downloads", "Download"],
+      ["documents", "Documenti"],
+    ]) {
+      const row = el("div", "location");
+      const pickFolder = button(
+        label,
+        () => chooseFolder(place),
+        "",
+        "Scegli una cartella partendo da " + label,
+      );
+      pickFolder.prepend(icon("file-open"));
+      row.append(pickFolder);
+      if (typeof window.showOpenFilePicker === "function") {
+        row.append(
+          button(
+            "File",
+            async () => {
+              try {
+                const handles = await window.showOpenFilePicker({
+                  startIn: place,
+                  id: "files-" + place,
+                  multiple: true,
+                  types: [
+                    {
+                      description: "PDF e immagini",
+                      accept: {
+                        "application/pdf": [".pdf"],
+                        "image/*": [
+                          ".png",
+                          ".jpg",
+                          ".jpeg",
+                          ".webp",
+                          ".heic",
+                          ".heif",
+                        ],
+                      },
+                    },
+                  ],
+                  excludeAcceptAllOption: true,
+                });
+                if (handles.length)
+                  add(await Promise.all(handles.map((h) => h.getFile())));
+              } catch (error) {
+                if (error.name !== "AbortError")
+                  message(
+                    "Impossibile leggere i file. Usa Scegli file dal PC.",
+                  );
+              }
+            },
+            "",
+            "Scegli singoli file da " + label,
+          ),
+        );
+      }
+      $(".locations").append(row);
+    }
     $("[data-back]").onclick = () => navigate(history.pop(), false);
     $("[data-up]").onclick = () => navigate(dir.parent);
     function add(files) {
