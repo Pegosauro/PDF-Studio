@@ -55,6 +55,24 @@
     img.alt = "";
     return img;
   }
+  // Small, consistent outline icons with a stroke inherited from the row.
+  function treeIcon(name) {
+    const paths = {
+      folder:
+        '<path class="folder-shape" d="M3 6.5a1.5 1.5 0 0 1 1.5-1.5h5l2 2H19.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
+      "folder-open":
+        '<path class="folder-shape" d="M3 18V6.5A1.5 1.5 0 0 1 4.5 5h5l2 2h7A1.5 1.5 0 0 1 20 8.5V10"/><path class="folder-shape" d="M3 18.5 6 11h15a1 1 0 0 1 .9 1.4l-2.6 6.4A1.8 1.8 0 0 1 17.6 20H4.4A1.5 1.5 0 0 1 3 18.5Z"/>',
+      chevron: '<path d="m9 6 6 6-6 6"/>',
+      close: '<path d="m7 7 10 10M17 7 7 17"/>',
+    };
+    const marker = el("span", "tree-icon " + name);
+    marker.setAttribute("aria-hidden", "true");
+    marker.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      paths[name] +
+      "</svg>";
+    return marker;
+  }
   const ext = (name) => name.split(".").pop().toUpperCase();
   const byName = new Intl.Collator("it", {
     numeric: true,
@@ -83,7 +101,7 @@
     <div class="crumbs"></div><input type="search" placeholder="Cerca nella cartella" aria-label="Cerca nella cartella">
     <button data-close aria-label="Chiudi">✕</button></div>
    <div class="body">
-    <div class="folders"><small>APRI DA</small><div class="locations"></div><small>CARTELLE AUTORIZZATE</small><div class="tree"></div>
+    <div class="folders"><small>APRI DA</small><div class="locations"></div><small class="tree-heading">Cartelle autorizzate</small><div class="tree" role="group" aria-label="Cartelle autorizzate"></div>
      <small>Accesso in sola lettura</small><button data-add>＋ Aggiungi cartella</button></div>
     <div class="center"><div class="heading"><strong></strong><small></small><div class="mode">
      <button data-grid>⊞ Anteprime</button><button data-list>☰ Elenco</button></div></div>
@@ -532,12 +550,39 @@
       return [...node.children, ...files.sort(sort)];
     }
     function branches() {
+      const scrollTop = tree.scrollTop;
+      const focused = tree.contains(document.activeElement)
+        ? document.activeElement
+        : null;
+      const focusKey = focused?.closest(".branch")?.dataset.key;
+      const focusPart = focused?.dataset.part;
       tree.replaceChildren();
-      function branch(n, level) {
-        const row = el("div", "branch" + (dir === n ? " active" : ""));
-        row.style.paddingLeft = level * 15 + "px";
+
+      function branch(n, level, continuation = [], last = false) {
+        const row = el(
+          "div",
+          "branch" + (dir === n ? " active" : "") + (!level ? " root" : ""),
+        );
+        const depth = Math.min(level, 5);
+        row.dataset.key = n.key;
+        row.style.setProperty("--indent", depth * 16 + "px");
+        // Draw only the lines that lead to a visible sibling or child.
+        for (let i = 0; i < depth; i++) {
+          const elbow = i === depth - 1;
+          if (!elbow && !continuation[i]) continue;
+          const guide = el(
+            "span",
+            "tree-guide" +
+              (elbow ? " elbow" : "") +
+              (elbow && last ? " last" : ""),
+          );
+          guide.style.left = 12 + i * 16 + "px";
+          guide.setAttribute("aria-hidden", "true");
+          row.append(guide);
+        }
+        const leaf = Array.isArray(n.children) && n.children.length === 0;
         const toggle = button(
-          n.expanded ? "⌄" : "›",
+          "",
           async () => {
             try {
               if (n.expanded) n.expanded = false;
@@ -547,48 +592,90 @@
               message("Accesso non disponibile. Riautorizza la cartella.");
             }
           },
-          "",
-          n.expanded ? "Comprimi" : "Espandi",
+          "tree-toggle",
+          (n.expanded ? "Comprimi " : "Espandi ") + n.name,
         );
-        const open = button(n.name, () => navigate(n), "dir");
-        open.prepend(icon("file-open"));
+        toggle.dataset.part = "toggle";
+        toggle.disabled = leaf;
+        if (!leaf) toggle.setAttribute("aria-expanded", String(!!n.expanded));
+        toggle.classList.toggle("expanded", !!n.expanded);
+        toggle.classList.toggle("leaf", leaf);
+        toggle.append(treeIcon("chevron"));
+        const open = button("", () => navigate(n), "dir", n.name);
+        open.dataset.part = "folder";
+        if (dir === n) open.setAttribute("aria-current", "location");
+        open.append(
+          treeIcon(
+            dir === n || (n.expanded && !leaf) ? "folder-open" : "folder",
+          ),
+          el("span", "tree-name", n.name),
+        );
         row.append(toggle, open);
-        if (!level)
-          row.append(
-            button(
-              "×",
-              async () => {
-                try {
-                  await rootsDB("delete", n.id);
-                } catch {
-                  message("Impossibile aggiornare le cartelle salvate.");
+        if (!level) {
+          const remove = button(
+            "",
+            async () => {
+              try {
+                await rootsDB("delete", n.id);
+              } catch {
+                message("Impossibile aggiornare le cartelle salvate.");
+              }
+              roots.splice(roots.indexOf(n), 1);
+              for (const k of records.keys())
+                if (k.startsWith(n.key + "/")) {
+                  records.delete(k);
+                  selected.delete(k);
                 }
-                roots.splice(roots.indexOf(n), 1);
-                for (const k of records.keys())
-                  if (k.startsWith(n.key + "/")) {
-                    records.delete(k);
-                    selected.delete(k);
-                  }
-                for (let i = history.length - 1; i >= 0; i--)
-                  if (history[i]?.root === n) history.splice(i, 1);
-                if (dir?.root === n) await navigate(null, false);
-                else {
-                  nav++;
-                  branches();
-                  sync();
-                  pathBar();
-                }
-              },
-              "",
-              "Rimuovi dai collegamenti senza eliminare la cartella",
+              for (let i = history.length - 1; i >= 0; i--)
+                if (history[i]?.root === n) history.splice(i, 1);
+              if (dir?.root === n) await navigate(null, false);
+              else {
+                nav++;
+                branches();
+                sync();
+                pathBar();
+              }
+            },
+            "tree-remove",
+            "Rimuovi " +
+              n.name +
+              " dai collegamenti senza eliminare la cartella",
+          );
+          remove.dataset.part = "remove";
+          remove.append(treeIcon("close"));
+          row.append(remove);
+        }
+        tree.append(row);
+        if (n.expanded)
+          n.children?.forEach((c, i) =>
+            branch(
+              c,
+              level + 1,
+              level ? [...continuation, !last] : [],
+              i === n.children.length - 1,
             ),
           );
-        tree.append(row);
-        if (n.expanded) n.children?.forEach((c) => branch(c, level + 1));
       }
       roots.forEach((n) => branch(n, 0));
       if (loose.length)
-        tree.append(button("File scelti", () => navigate(null)));
+        tree.append(button("File scelti", () => navigate(null), "tree-loose"));
+      if (!roots.length && !loose.length)
+        tree.append(
+          el(
+            "small",
+            "tree-empty",
+            "Aggiungi una cartella per accedere ai tuoi file.",
+          ),
+        );
+      tree.scrollTop = scrollTop;
+      if (focusKey && focusPart) {
+        const row = [...tree.querySelectorAll(".branch")].find(
+          (r) => r.dataset.key === focusKey,
+        );
+        row
+          ?.querySelector('[data-part="' + focusPart + '"]')
+          ?.focus({ preventScroll: true });
+      }
     }
     function pathBar() {
       const path = [];
