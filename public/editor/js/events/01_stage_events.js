@@ -448,7 +448,7 @@
     }
 
     if (App.state.drag?.type === "nativePdfObjectMarquee") {
-      App.finishNativePdfObjectMarquee?.();
+      App.finishNativePdfObjectMarquee?.(event);
       return;
     }
 

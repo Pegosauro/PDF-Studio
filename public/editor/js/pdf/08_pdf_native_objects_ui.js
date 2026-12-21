@@ -876,8 +876,9 @@
     const point = canHitTest ? App.screenToPdfPoint?.(event) : null;
     const object = point ? App.findNativePdfObjectAtPoint?.(point, pageInfo) : null;
     const nextId = object?.id || null;
-    App.els?.stage?.classList?.toggle("native-pdf-object-hit-cursor", !!nextId);
-    App.els?.stageWrap?.classList?.toggle("native-pdf-object-hit-cursor", !!nextId);
+    const movable = !!nextId && App.isNativePdfObjectSelected(nextId, pageInfo);
+    App.els?.stage?.classList?.toggle("native-pdf-object-hit-cursor", movable);
+    App.els?.stageWrap?.classList?.toggle("native-pdf-object-hit-cursor", movable);
     if (App.state.hoverNativePdfObjectId === nextId) return object;
     App.state.hoverNativePdfObjectId = nextId;
     App.queueRenderOverlay?.();
@@ -1009,12 +1010,20 @@
     // Defer Ctrl+click until mouseup. A drag on a selected member uses
     // the whole selection, a drag elsewhere only the hit object/group.
     const selected = App.isNativePdfObjectSelected?.(id, pageInfo);
-    if (!copy) {
-      if (!selected) App.selectNativePdfObject?.(id, false);
-      else {
-        App.state.selectedNativePdfObjectId = id;
-        App.renderOverlay?.();
+    // A hit on an unselected object is only a click candidate until release.
+    // Ctrl/Command drag keeps the existing copy gesture.
+    if (!copy && !selected) {
+      if (event.detail === 2 && object.kind === "text" && App.getNativePdfObjectGroupIds(id, pageInfo).length === 1) {
+        App.selectNativePdfObject(id, false);
+        App.state.suppressNextStageClick = false;
+        App.editNativePdfText(object);
+        return true;
       }
+      return App.startNativePdfObjectMarquee(event, id);
+    }
+    if (!copy) {
+      App.state.selectedNativePdfObjectId = id;
+      App.renderOverlay?.();
     }
     const ids = copy && !selected ? App.getNativePdfObjectGroupIds(id,pageInfo)
       : App.getSelectedNativePdfObjectIds?.(pageInfo) || [id];
@@ -1926,7 +1935,7 @@
       .map(entry => entry.object.id);
   };
 
-  App.startNativePdfObjectMarquee = function startNativePdfObjectMarquee(event) {
+  App.startNativePdfObjectMarquee = function startNativePdfObjectMarquee(event, clickId = null) {
     if (event.button !== 0 || App.state.tool !== "pdf-object") return false;
     const point = App.screenToPdfPoint?.(event);
     if (!point) return false;
@@ -1934,6 +1943,7 @@
     event.preventDefault();
     App.state.drag = {
       type: "nativePdfObjectMarquee",
+      clickId, sourcePage: App.getCurrentPage?.(),
       startX: event.clientX,
       startY: event.clientY,
       moved: false,
@@ -1949,19 +1959,30 @@
     const point = App.screenToPdfPoint?.(event);
     if (!point) return true;
 
+    const drag = App.state.drag;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < (App.getDragThreshold?.() || 4)) return true;
+    drag.moved = true;
     App.state.selectionBox.current = point;
-    App.state.drag.moved = Math.hypot(event.clientX - App.state.drag.startX, event.clientY - App.state.drag.startY) > 4;
     App.queueRenderOverlay?.();
     return true;
   };
 
-  App.finishNativePdfObjectMarquee = function finishNativePdfObjectMarquee() {
+  App.finishNativePdfObjectMarquee = function finishNativePdfObjectMarquee(event) {
     const drag = App.state.drag;
+    if (Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY)) {
+      App.updateNativePdfObjectMarquee(event);
+    }
     const box = App.state.selectionBox;
     App.state.drag = null;
     App.state.selectionBox = null;
 
+    if (drag?.sourcePage && drag.sourcePage !== App.getCurrentPage?.()) return false;
+    if (box && drag?.clickId != null && !drag.moved) {
+      App.state.suppressNextStageClick = true;
+      return App.selectNativePdfObject(drag.clickId, false);
+    }
     if (!box || !drag?.moved) {
+      App.state.suppressNextStageClick = false;
       App.renderOverlay?.();
       return false;
     }

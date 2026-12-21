@@ -7721,7 +7721,7 @@ html[data-theme="dark"] .topbar-primary .brand {
   z-index: 48;
   box-sizing: border-box;
   pointer-events: auto;
-  cursor: move;
+  cursor: pointer;
   border: 0;
   background: transparent;
   color: rgba(105, 112, 124, 0.42);
@@ -7735,6 +7735,7 @@ html[data-theme="dark"] .topbar-primary .brand {
 }
 
 .native-pdf-object-hitbox.selection-member {
+  cursor: move;
   color: rgba(105, 112, 124, 0.5);
   --native-pdf-frame-fill: rgba(105, 112, 124, 0.018);
 }

@@ -1646,3 +1646,40 @@ test("cross-page paste reuses its preview, exports an embedded PDF and respects 
   assert.equal(block.kind,"text");
   assert.match(block.originalOperator,/Do$/);
 });
+
+test("dragging from an unselected PDF object draws a marquee, only a later drag moves the selection", async () => {
+  const page = { nativePdfViewportTransform: [1,0,0,1,0,0],
+    nativePdfObjects: ["a","b","c"].map((id,i) => ({id, bboxPdf:{x:i*20,y:10,w:10,h:10}})) };
+  let history = 0;
+  const app = await loadNativeUi(page, {
+    screenToPdfPoint: e => ({x:e.clientX,y:e.clientY}), pushHistory: () => history++
+  });
+  vm.runInNewContext(await read("public/editor/js/events/01_stage_events.js"), {window:{PDFStudio:app}});
+  const down = {button:0,clientX:5,clientY:15,currentTarget:{dataset:{nativePdfObjectId:"a"}},
+    target:{closest:()=>false},preventDefault(){},stopPropagation(){}};
+  const ids = () => [...app.getSelectedNativePdfObjectIds()];
+  app.selectNativePdfObject("c");
+  app.startNativePdfObjectMove(down);
+  assert.deepEqual(ids(), ["c"]);
+  assert.equal(app.state.drag.type, "nativePdfObjectMarquee");
+  app.updateNativePdfObjectMarquee({clientX:34,clientY:30});
+  await app.onDocumentMouseUp({clientX:34,clientY:30});
+  assert.deepEqual(ids(), []);
+  assert.equal(history,0);
+  assert.ok(page.nativePdfObjects.every(o=>o.txPdf===undefined));
+  app.findNativePdfObjectAtPoint = () => page.nativePdfObjects[0];
+  app.onStageMouseDown(down);
+  await app.onDocumentMouseUp({clientX:7,clientY:15});
+  assert.deepEqual(ids(), ["a"]);
+  app.selectNativePdfObject("b",true);
+  app.onStageMouseDown(down);
+  app.updateNativePdfObjectMove({clientX:15,clientY:20});
+  await app.onDocumentMouseUp();
+  assert.equal(history,1);
+  assert.deepEqual(page.nativePdfObjects.map(o=>o.txPdf),[10,10,undefined]);
+  app.clearNativePdfObjectSelection(false);
+  app.startNativePdfObjectMoveById({...down,clientX:45}, "c");
+  await app.onDocumentMouseUp({clientX:24,clientY:26});
+  assert.deepEqual(ids(),["b","c"]);
+  assert.equal(history,1);
+});
