@@ -1,4 +1,4 @@
-const CACHE_NAME = "pdf-studio-3.31.3-pwa-83";
+const CACHE_NAME = "pdf-studio-3.31.4-pwa-87";
 const APP_SHELL = [
   "./",
   "./style.css", "./comments.css", "./js/annotations/22_comment_layout.js",

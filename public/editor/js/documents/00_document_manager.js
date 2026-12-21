@@ -967,6 +967,7 @@
     App.cancelDocumentRenderActivity?.(state);
     state.thumbMap?.forEach?.(item => item?.wrapper?.remove?.());
     state.thumbMap?.clear?.();
+    App.releaseTemporaryNativeFonts?.(documentSession);
     App.clearPdfCacheForPages?.(state.pages || []);
     state.pages = [];
     state.history = [];

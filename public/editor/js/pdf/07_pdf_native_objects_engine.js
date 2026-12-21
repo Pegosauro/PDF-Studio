@@ -1657,17 +1657,30 @@
 
   // Reuse the same font resource and all graphics/text state. Preserve the
   // original pair adjustments on the unmodified prefix and suffix.
-  function encodeLine(field,value) {
+  function encodeLine(field,value,recovered,resourceName = "/PDFStudioRecovered") {
     if (typeof value !== "string" || !value.trim()) throw new Error("Inserisci il testo o usa Elimina per rimuoverlo.");
     const {original,kerning,glyphs,spec} = field;
     let prefix = 0, suffix = 0;
     while (prefix < value.length && value[prefix] === original[prefix]) prefix++;
     while (suffix < Math.min(original.length,value.length)-prefix &&
            value.at(-1-suffix) === original.at(-1-suffix)) suffix++;
-    let body = "<", advance = 0, i = 0;
+    let body = "<", advance = 0, i = 0, usingRecovered = false;
+    const switchFont = name => "> ] TJ\n"+name+" "+formatPdfNumber(spec.fontSize)+" Tf\n[ <";
     for (const char of value) {
-      const glyph = glyphs.get(char);
-      if (!glyph) throw new Error("Carattere non disponibile nel font originale «"+char+"».");
+      const originalGlyph = glyphs.get(char);
+      const fallback = !originalGlyph && recovered?.name === field.name &&
+        Object.prototype.hasOwnProperty.call(recovered.glyphs || {},char) ? recovered.glyphs[char] : null;
+      const glyph = originalGlyph || fallback;
+      if (!glyph || (!originalGlyph && !/^[0-9a-f]{4}$/i.test(glyph.hex)) ||
+          !Number.isFinite(glyph.width) || glyph.width <= 0) {
+        const error = new Error("Carattere non disponibile nel font originale «"+char+"».");
+        error.code = "NATIVE_GLYPH_MISSING";
+        throw error;
+      }
+      if (!!fallback !== usingRecovered) {
+        body += switchFont(fallback ? resourceName : spec.fontName);
+        usingRecovered = !!fallback;
+      }
       const adjust = i < prefix ? kerning[i] :
         i > value.length-suffix ? kerning[original.length-value.length+i] : 0;
       if (adjust) body += "> "+formatPdfNumber(adjust)+" <";
@@ -1675,22 +1688,23 @@
       advance += glyph.width - adjust + 1000*(spec.charSpacing + (glyph.space ? spec.wordSpacing : 0))/spec.fontSize;
       i++;
     }
+    if (usingRecovered) body += switchFont(spec.fontName);
     return {body:body+">",advance};
   }
 
-  App.prepareNativePdfTextEdit = function(field,value) {
+  App.prepareNativePdfTextEdit = function(field,value,recovered,resourceName) {
     const {spec,original} = field;
     const before = encodeLine(field,original);
-    const after = encodeLine(field,value);
+    const after = encodeLine(field,value,recovered,resourceName);
     const correction = after.advance-before.advance;
     const width = spec.width + correction*spec.fontSize*spec.scale/1000;
     if (!(width>0 && Number.isFinite(width))) throw new Error(unavailableText);
     return {body:after.body,correction,width};
   };
 
-  function replaceTextOperand(edit, segment, fonts) {
+  function replaceTextOperand(edit, segment, fonts, recoveredNames) {
     const field = fieldFromSegment(edit,segment,fonts);
-    const {body,correction} = App.prepareNativePdfTextEdit(field,edit.textValue);
+    const {body,correction} = App.prepareNativePdfTextEdit(field,edit.textValue,edit.textRecovery,recoveredNames?.get(edit.id));
     const {start,end,array} = field.spec;
     // TJ advances the text cursor without touching the line origin. Restore
     // the old advance so a neighbouring run starts at its original position.
@@ -1953,6 +1967,45 @@
       copy.strokePart === "inner" ? "S" : "", "Q", ""].join("\n");
   }
 
+  function needsRecoveredFont(edit) {
+    return !edit.deleted && typeof edit.textValue === "string" && !!edit.textRecovery;
+  }
+
+  // The downloaded font itself never enters the document model. The saved
+  // edit contains a compact PDF font subset with only the required new glyphs.
+  // Import it into a fresh page-local resource dictionary, never mutate shared
+  // font dictionaries or replace the original resource.
+  async function recoveredFontResources(doc, page, edits) {
+    const libs = window.PDFLib || App.libs;
+    const old = page.node.Resources();
+    const resources = old ? old.clone(doc.context) : doc.context.obj({});
+    const priorFonts = getDictionaryEntry(old,"Font",libs);
+    const fonts = priorFonts ? priorFonts.clone(doc.context) : doc.context.obj({});
+    resources.set(libs.PDFName.of("Font"),fonts);
+    const names = new Map(), imported = new Map();
+    let number = 0;
+    for (const edit of edits.filter(needsRecoveredFont)) {
+      const recovery = edit.textRecovery;
+      if (typeof recovery.pdf !== "string" || recovery.pdf.length > 12000000) {
+        throw new Error("Font temporaneo non valido.");
+      }
+      let name = imported.get(recovery.pdf);
+      if (!name) {
+        const source = await libs.PDFDocument.load(recovery.pdf,{updateMetadata:false});
+        const sourceFonts = getDictionaryEntry(source.getPage(0).node.Resources(),"Font",libs);
+        const entries = sourceFonts?.entries() || [];
+        if (entries.length !== 1) throw new Error("Font temporaneo non valido.");
+        let key;
+        do { key = libs.PDFName.of("PDFStudioRecovered"+(++number)); } while (fonts.has(key));
+        fonts.set(key,libs.PDFObjectCopier.for(source.context,doc.context).copy(entries[0][1]));
+        name = key.toString();
+        imported.set(recovery.pdf,name);
+      }
+      names.set(edit.id,name);
+    }
+    return {resources,names};
+  }
+
   // Page-local resource names and byte ranges cannot be applied to another
   // page. Replay only the state leading to each selected range, and paint
   // the snapshot into a new, tightly bounded one-page PDF.
@@ -1961,7 +2014,9 @@
     const libs = window.PDFLib || App.libs;
     const page = doc.getPage(pageIndex);
     const streams = getPageContentStreams(page,libs);
-    const resources = page.node.Resources();
+    let resources = page.node.Resources();
+    const recovered = objects.some(needsRecoveredFont) ? await recoveredFontResources(doc,page,objects) : null;
+    if (recovered) resources = recovered.resources;
     const parts = objects.flatMap(object => object.vectorParts
       ? object.vectorParts.map(part=>({...object,...part})) : [object])
       .sort((a,b)=>a.rangeStart-b.rangeStart);
@@ -1984,8 +2039,8 @@
         if (part.rangeStart<op.start || part.streamLength!==source.length ||
             fingerprintSource(body)!==part.segmentFingerprint) throw new Error("Oggetto PDF non più disponibile.");
         if (typeof part.textValue==="string") {
-          fonts ||= getFontMetadata(resources,doc,libs);
-          body = replaceTextOperand(part,body,fonts);
+          fonts ||= getFontMetadata(page.node.Resources(),doc,libs);
+          body = replaceTextOperand(part,body,fonts,recovered?.names);
         }
         const paint = paintNativeCopy(part,body);
         lines.push(part.textSpan?.startsInArray ? "["+paint+"] TJ" : paint);
@@ -2036,6 +2091,14 @@
   };
 
   App.applyNativePdfObjectsToDocument = function applyNativePdfObjectsToDocument(doc, pageIndex, nativeObjects = []) {
+    if ((nativeObjects || []).some(needsRecoveredFont)) {
+      return recoveredFontResources(doc,doc.getPage(pageIndex),nativeObjects).then(recovered =>
+        applyNativePdfObjects(doc,pageIndex,nativeObjects,recovered));
+    }
+    return applyNativePdfObjects(doc,pageIndex,nativeObjects);
+  };
+
+  function applyNativePdfObjects(doc, pageIndex, nativeObjects, recovered) {
     const libs = App.libs;
     App.assertNativePdfUnprotected(doc);
     const edits = (nativeObjects || []).filter(App.isNativePdfObjectEdited);
@@ -2097,7 +2160,7 @@
           let segment = originalSegment;
           if (typeof item.textValue === "string") {
             fonts ||= getFontMetadata(page.node.Resources(), page.doc, libs);
-            segment = replaceTextOperand(item,originalSegment,fonts);
+            segment = replaceTextOperand(item,originalSegment,fonts,recovered?.names);
           }
           copies.push(paintNativeCopy(item,segment));
         }
@@ -2106,7 +2169,7 @@
         const textEdit = !unchanged && !edit.deleted && typeof edit.textValue === "string";
         if (textEdit) {
           fonts ||= getFontMetadata(page.node.Resources(),page.doc,libs);
-          originalSegment = replaceTextOperand(edit,originalSegment,fonts);
+          originalSegment = replaceTextOperand(edit,originalSegment,fonts,recovered?.names);
         }
         let replacement;
         // Finish earlier subpaths before changing the CTM. An erased final
@@ -2149,8 +2212,9 @@
       else record.holder.set(libs.PDFName.of("Contents"), replacementRef);
     }
 
+    if (recovered) page.node.set(libs.PDFName.of("Resources"),recovered.resources);
     return true;
-  };
+  }
 
   App.hasNativePdfObjectEdits = function hasNativePdfObjectEdits(pageInfo) {
     return (pageInfo?.nativePdfObjects || []).some(App.isNativePdfObjectEdited);
@@ -2159,7 +2223,7 @@
   App.getNativePdfEditSignature = function getNativePdfEditSignature(pageInfo) {
     const signature = (pageInfo?.nativePdfObjects || [])
       .filter(App.isNativePdfObjectEdited)
-      .map(object => `${object.id}:${JSON.stringify(object.textValue)}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
+      .map(object => `${object.id}:${JSON.stringify(object.textValue)}:${object.textRecovery?.id || ""}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
       .join("|");
     return fingerprintSource(signature);
   };
@@ -2203,39 +2267,42 @@
     context.largestObjectNumber = Math.max(size - 1, doc.context.largestObjectNumber);
     context.assign(page.ref, node);
     const target = {context, getPage: () => ({node, doc})};
-    App.applyNativePdfObjectsToDocument(target, pageIndex, edits);
+    const result = App.applyNativePdfObjectsToDocument(target, pageIndex, edits);
+    return result instanceof Promise ? result.then(serializeDelta) : serializeDelta();
 
-    const xref = libs.PDFCrossRefSection.createEmpty();
-    const parts = [];
-    let length = 0;
-    function append(part) {
-      parts.push(part);
-      length += typeof part === "string" ? part.length : part.sizeInBytes();
+    function serializeDelta() {
+      const xref = libs.PDFCrossRefSection.createEmpty();
+      const parts = [];
+      let length = 0;
+      function append(part) {
+        parts.push(part);
+        length += typeof part === "string" ? part.length : part.sizeInBytes();
+      }
+      append("\n");
+      for (const [ref, object] of context.enumerateIndirectObjects()) {
+        xref.addEntry(ref, bytes.length + length);
+        append(`${ref.objectNumber} ${ref.generationNumber} obj\n`);
+        append(object);
+        append("\nendobj\n");
+      }
+      const offset = bytes.length + length;
+      append(xref);
+      append("\n");
+      append(libs.PDFTrailerDict.of(context.obj({
+        Size: context.largestObjectNumber + 1, Root, Info, ID, Prev: prev
+      })));
+      append("\n");
+      append(libs.PDFTrailer.forLastCrossRefSectionOffset(offset));
+      const delta = new Uint8Array(length);
+      let cursor = 0;
+      for (const part of parts) {
+        if (typeof part === "string") {
+          delta.set(pdfStringToBytes(part), cursor);
+          cursor += part.length;
+        } else cursor += part.copyBytesInto(delta, cursor);
+      }
+      return delta;
     }
-    append("\n");
-    for (const [ref, object] of context.enumerateIndirectObjects()) {
-      xref.addEntry(ref, bytes.length + length);
-      append(`${ref.objectNumber} ${ref.generationNumber} obj\n`);
-      append(object);
-      append("\nendobj\n");
-    }
-    const offset = bytes.length + length;
-    append(xref);
-    append("\n");
-    append(libs.PDFTrailerDict.of(context.obj({
-      Size: context.largestObjectNumber + 1, Root, Info, ID, Prev: prev
-    })));
-    append("\n");
-    append(libs.PDFTrailer.forLastCrossRefSectionOffset(offset));
-    const delta = new Uint8Array(length);
-    let cursor = 0;
-    for (const part of parts) {
-      if (typeof part === "string") {
-        delta.set(pdfStringToBytes(part), cursor);
-        cursor += part.length;
-      } else cursor += part.copyBytesInto(delta, cursor);
-    }
-    return delta;
   };
 
   App.getRenderablePdfBytesForPage = async function getRenderablePdfBytesForPage(pageInfo) {
@@ -2267,7 +2334,7 @@
           error.code = "ENCRYPTED_NATIVE_EDIT_UNSUPPORTED";
           throw error;
         }
-        App.applyNativePdfObjectsToDocument(doc, pageInfo.sourcePageIndex || 0, pageInfo.nativePdfObjects || []);
+        await App.applyNativePdfObjectsToDocument(doc, pageInfo.sourcePageIndex || 0, pageInfo.nativePdfObjects || []);
         return new Uint8Array(await doc.save({ useObjectStreams: false, updateFieldAppearances: false }));
       })();
       editedBytesCache.set(key, pending);

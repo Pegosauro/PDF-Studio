@@ -444,7 +444,7 @@
         if (hasNativeEdits) {
           // This freshly loaded export source belongs only to this edit key.
           // Copy the modified page directly, without a save/reparse round trip.
-          App.applyNativePdfObjectsToDocument(originalDoc, pageInfo.sourcePageIndex || 0, pageInfo.nativePdfObjects);
+          await App.applyNativePdfObjectsToDocument(originalDoc, pageInfo.sourcePageIndex || 0, pageInfo.nativePdfObjects);
         }
         sourceDocCache.set(sourceKey, Promise.resolve(originalDoc));
         trimSourceDocCache(sourceKey);
