@@ -4,9 +4,65 @@
    ========================================================== */
 
 (function (App) {
-  App.loadPdfFiles = async function loadPdfFiles(files, replace = false, insertIndex = null) {
-    const pdfFiles = [...files].filter(file => {
-      return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+  // Prepare pages before committing a mixed selection to the workspace.
+  App.readPdfPages = async function readPdfPages(file) {
+    const loadedPages = [];
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sourceId = App.uid();
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    try {
+      await App.checkNativePdfProtection?.(bytes, pdf);
+
+      App.logDiagnosticInfo(`PDF letto: ${file.name} - ${pdf.numPages} pagine`);
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const pdfRotation = page.rotate || 0;
+        const viewport = page.getViewport({ scale: 1, rotation: pdfRotation });
+
+        loadedPages.push({
+          id: App.uid(),
+          sourceId,
+          sourceName: file.name,
+          sourceBytes: bytes,
+          sourcePageIndex: i - 1,
+          width: viewport.width,
+          height: viewport.height,
+          pdfRotation,
+          rotation: 0,
+          crop: null,
+          draftCrop: null,
+          annotations: [],
+          nativePdfCommentEdits: {},
+          blank: false,
+          thumbVersion: 1,
+          thumbRenderedVersion: -1,
+        });
+        if (i % 24 === 0) {
+          App.setStatus(
+            `Caricamento ${file.name}: ${i}/${pdf.numPages} pagine…`,
+          );
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      }
+      App.pdfCache?.set(sourceId, Promise.resolve(pdf));
+      return loadedPages;
+    } catch (error) {
+      await pdf.destroy();
+      throw error;
+    }
+  };
+
+  App.loadPdfFiles = async function loadPdfFiles(
+    files,
+    replace = false,
+    insertIndex = null,
+  ) {
+    const pdfFiles = [...files].filter((file) => {
+      return (
+        file.type === "application/pdf" ||
+        file.name.toLowerCase().endsWith(".pdf")
+      );
     });
 
     if (!pdfFiles.length) {
@@ -14,7 +70,11 @@
       return;
     }
 
-    App.resetPdfSearch?.({ close: true, clearQuery: true, clearCache: !!replace });
+    App.resetPdfSearch?.({
+      close: true,
+      clearQuery: true,
+      clearCache: !!replace,
+    });
 
     if (replace) {
       const previousPages = [...App.state.pages];
@@ -45,43 +105,7 @@
 
     for (const file of pdfFiles) {
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        const sourceId = App.uid();
-        const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
-        await App.checkNativePdfProtection?.(bytes, pdf);
-        // Share the already parsed document with the main view and thumbnails.
-        App.pdfCache?.set(sourceId, Promise.resolve(pdf));
-
-        App.logDiagnosticInfo(`PDF letto: ${file.name} - ${pdf.numPages} pagine`);
-
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const pdfRotation = page.rotate || 0;
-          const viewport = page.getViewport({ scale: 1, rotation: pdfRotation });
-
-          loadedPages.push({
-            id: App.uid(),
-            sourceId,
-            sourceName: file.name,
-            sourceBytes: bytes,
-            sourcePageIndex: i - 1,
-            width: viewport.width,
-            height: viewport.height,
-            pdfRotation,
-            rotation: 0,
-            crop: null,
-            draftCrop: null,
-            annotations: [],
-            nativePdfCommentEdits: {},
-            blank: false,
-            thumbVersion: 1,
-            thumbRenderedVersion: -1
-          });
-          if (i % 24 === 0) {
-            App.setStatus(`Caricamento ${file.name}: ${i}/${pdf.numPages} pagine…`);
-            await new Promise(resolve => setTimeout(resolve, 0));
-          }
-        }
+        loadedPages.push(...(await App.readPdfPages(file)));
       } catch (error) {
         App.debug(`Errore caricamento PDF ${file.name}`, error);
         App.setStatus(`Errore caricamento PDF: ${file.name}`);
@@ -111,7 +135,8 @@
 
     App.updateLargePdfMode?.();
     App.markOutlineDirty?.();
-    const outlineReady = App.state.sidebarMode === "outline" ? App.renderPdfOutline?.() : null;
+    const outlineReady =
+      App.state.sidebarMode === "outline" ? App.renderPdfOutline?.() : null;
     await App.refreshAll({ fitPage: !!App.getCurrentPage() });
     await outlineReady;
 
@@ -123,6 +148,5 @@
 
     App.setStatus(`${App.state.pages.length} pagine caricate`);
     if (replace) App.markDocumentClean?.("pdf aperto");
-
   };
 })(window.PDFStudio);
