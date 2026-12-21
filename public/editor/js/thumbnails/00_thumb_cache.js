@@ -71,11 +71,55 @@
     App.performance.thumbRenderQueue.sort((a, b) => b.priority - a.priority);
 
     if (App.state.isLargePdf && App.performance.thumbRenderQueue.length > App.performance.thumbMaxQueueLargePdf) {
-      App.performance.thumbRenderQueue.length = App.performance.thumbMaxQueueLargePdf;
+      const limit = Math.max(App.performance.thumbMaxQueueLargePdf, getThumbCache(App.state).pinned.size);
+      if (App.performance.thumbRenderQueue.length > limit) App.performance.thumbRenderQueue.length = limit;
     }
 
     App.processThumbRenderQueue();
   };
+
+  // Keep the DOM slots and their aspect ratios stable; release only the
+  // backing pixels of older thumbnails. Never evict the current viewport.
+  const caches = new WeakMap();
+  function getThumbCache(state) {
+    if (!caches.has(state)) caches.set(state, { items: new Map(), pinned: new Set(), pixels: 0 });
+    return caches.get(state);
+  }
+
+  function trimThumbPixels(state, cache) {
+    const policy = App.getSetting?.("cachePolicy");
+    const limit = ({ low: 4, balanced: 12, high: 24 }[policy] ||
+      (state.isLargePdf || (window.navigator?.deviceMemory || 8) <= 4 ? 8 : 12)) * 1024 * 1024;
+    for (const [id, entry] of cache.items) {
+      const item = state.thumbMap?.get(id);
+      if (item?.canvas !== entry.canvas) {
+        cache.items.delete(id);
+        cache.pixels -= entry.pixels;
+        continue;
+      }
+      if (cache.pixels <= limit || cache.pinned.has(id) || entry.canvas === cache.painting ||
+          state.pages[state.selectedPageIndex]?.id === id) continue;
+      const current = state.pages[Number(item.wrapper?.dataset?.index)];
+      if (current?.id !== id) continue;
+      entry.canvas.width = entry.canvas.height = 1;
+      entry.canvas.classList.add("thumb-placeholder");
+      current.thumbRenderedVersion = -1;
+      cache.pixels -= entry.pixels;
+      cache.items.delete(id);
+    }
+  }
+
+  function rememberThumb(state, page, canvas) {
+    const cache = getThumbCache(state);
+    const pixels = canvas.width * canvas.height;
+    if (!Number.isFinite(pixels)) return;
+    cache.pixels += pixels - (cache.items.get(page.id)?.pixels || 0);
+    cache.items.delete(page.id);
+    cache.items.set(page.id, { canvas, pixels });
+    trimThumbPixels(state, cache);
+  }
+
+  App.releaseThumbPixels = state => caches.delete(state);
 
   App.queueVisibleThumbRenders = function queueVisibleThumbRenders() {
     if (!App.els.thumbs || !App.state.pages.length) return;
@@ -90,7 +134,24 @@
       for (let i = range.start; i <= range.end; i++) indexes.add(i);
     }
     for (let i = Math.max(0, current - pad); i <= Math.min(App.state.pages.length - 1, current + pad); i++) indexes.add(i);
-    for (const i of indexes) App.queueThumbRender(i, i === current ? 20 : 8);
+    const state = App.state;
+    const wanted = new Set([...indexes].map(i => state.pages[i]).filter(Boolean));
+    const cache = getThumbCache(state);
+    cache.pinned = new Set([...wanted].map(page => page.id));
+    for (const id of cache.pinned) {
+      const entry = cache.items.get(id);
+      if (entry) {
+        cache.items.delete(id);
+        cache.items.set(id, entry);
+      }
+    }
+    trimThumbPixels(state, cache);
+    // Stale prefetch entries used to fill the whole queue during fast scrolling.
+    const perf = App.performance;
+    perf.thumbRenderQueue = perf.thumbRenderQueue.filter(entry =>
+      entry.state === state && wanted.has(entry.page));
+    App.queueThumbRender(current, 20);
+    for (const i of indexes) if (i !== current) App.queueThumbRender(i, 8);
   };
 
   App.observeThumbVisibility = function observeThumbVisibility() {
@@ -172,13 +233,21 @@
         const targetVersion = pageInfo.thumbVersion || 0;
         if ((pageInfo.thumbRenderedVersion ?? -1) === targetVersion) continue;
 
-        const rendered = await App.renderThumbCanvas(pageInfo, item.canvas);
+        const cache = getThumbCache(state);
+        cache.painting = item.canvas;
+        let rendered;
+        try {
+          rendered = await App.renderThumbCanvas(pageInfo, item.canvas);
+        } finally {
+          cache.painting = null;
+        }
         if (App.state !== state || state.thumbMap.get(pageInfo.id) !== item || !state.pages.includes(pageInfo)) continue;
         if (rendered === false) continue;
 
         if ((pageInfo.thumbVersion || 0) === targetVersion) {
           item.canvas.classList.remove("thumb-placeholder");
           pageInfo.thumbRenderedVersion = targetVersion;
+          rememberThumb(state, pageInfo, item.canvas);
         } else {
           item.canvas.classList.add("thumb-placeholder");
           App.queueThumbRender(index, 12);

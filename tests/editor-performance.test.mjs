@@ -183,3 +183,144 @@ test('opening a PDF reuses its parsed document for page view and thumbnails',asy
  assert.equal(await App.getPdfDocumentForPage(App.state.pages[2]),parsed);
  assert.equal(parses,1);
 });
+
+test('wheel bursts preserve the pointer anchor and settle in a single full render', async () => {
+  const page = { id: 'a', width: 1200, height: 900 };
+  const App = baseApp([page]);
+  const wrap = {scrollLeft:150, scrollTop:90};
+  const stage = {style:{},getBoundingClientRect:()=>({left:200-wrap.scrollLeft,top:100-wrap.scrollTop})};
+  App.els = { stage, stageWrap:wrap, zoomInput:{}, canvas:{style:{}}, pdfTextLayer:{style:{width:'1200px'}} };
+  const calls = [];
+  App.renderCurrentPage = options => calls.push(options.preserveCanvas);
+  const runtime = await load(App,['core/05_utils_geometry','ui/02_zoom_controls']);
+  const e = {clientX:450,clientY:270,deltaY:-1};
+  const anchor = App.screenToPdfPoint(e);
+  const jobs = Array.from({length:8},()=>App.zoomAtMouse(e));
+  assert.equal(runtime.timers.size,1);
+  assert.equal(calls.length,0);
+  assert.ok(Math.abs(App.state.zoom-1.12**8)<1e-8);
+  assert.ok(Math.abs(App.screenToPdfPoint(e).x-anchor.x)<1e-8);
+  assert.ok(Math.abs(App.screenToPdfPoint(e).y-anchor.y)<1e-8);
+  [...runtime.timers.values()][0]();
+  await Promise.all(jobs);
+  assert.deepEqual(calls,[true]);
+  App.resetWheelZoomLayers();
+  assert.equal(App.els.pdfTextLayer.style.scale,'');
+});
+
+test('a delayed wheel render cannot overwrite another page or document', async () => {
+  const App=baseApp([{id:'a',width:1000,height:800},{id:'b',width:1000,height:800}]);
+  App.els={stage:{style:{},getBoundingClientRect:()=>({left:0,top:0})},stageWrap:{scrollLeft:0,scrollTop:0},canvas:{style:{}},zoomInput:{}};
+  App.renderCurrentPage=()=>assert.fail('stale zoom');
+  const runtime=await load(App,['core/05_utils_geometry','ui/02_zoom_controls']);
+  const event={deltaY:1,clientX:100,clientY:100};
+  const first=App.zoomAtMouse(event);
+  App.state.selectedPageIndex=1;
+  [...runtime.timers.values()][0]();
+  await first;
+  runtime.timers.clear();
+  const next=App.zoomAtMouse(event);
+  App.cancelWheelZoom(App.state);
+  await next;
+  assert.equal(runtime.timers.size,0);
+});
+
+test('fast sidebar scrolling drops obsolete requests before the queue fills', async()=>{
+  const App=baseApp(Array.from({length:300},(_,i)=>({id:'p'+i,thumbVersion:1})));
+  App.els.thumbs={};
+  await load(App,['pdf/04_pdf_cache','thumbnails/00_thumb_cache']);
+  App.state.isLargePdf=true;
+  App.processThumbRenderQueue=()=>{};
+  App.performance.thumbMaxQueueLargePdf=12;
+  for(let i=10;i<=260;i+=10){
+    App.getVisibleThumbIndexRange=()=>({start:i,end:i+15});
+    App.queueVisibleThumbRenders();
+  }
+  const queue=App.performance.thumbRenderQueue.map(e=>e.index);
+  assert.equal(queue.length,18);
+  assert.ok(queue.includes(0));
+  for(let i=260;i<=275;i++) assert.ok(queue.includes(i));
+  assert.ok(!queue.includes(10));
+});
+
+test('thumbnail pixel budget keeps visible pages, then re-renders evicted pages on demand', async()=>{
+  const pages=Array.from({length:14},(_,i)=>({id:'p'+i,thumbVersion:1}));
+  const App=baseApp(pages);
+  App.state.isLargePdf=true;
+  App.els.thumbs={};
+  await load(App,['pdf/04_pdf_cache','thumbnails/00_thumb_cache']);
+  App.state.thumbMap=new Map(pages.map((page,i)=>[page.id,{
+    wrapper:{dataset:{index:i}},canvas:{width:1,height:1,classList:{add(){},remove(){}},style:{aspectRatio:'1 / 1'}}
+  }]));
+  App.getSetting=()=> 'low';
+  App.thumbIdle=async()=>{};
+  App.renderThumbCanvas=async(page,canvas)=>{canvas.width=canvas.height=1024;return true};
+  let index=2;
+  App.getVisibleThumbIndexRange=()=>({start:index,end:index});
+  const process=App.processThumbRenderQueue;
+  App.processThumbRenderQueue=()=>{};
+  for(;index<14;index++){
+    App.queueVisibleThumbRenders();
+    await process();
+  }
+  const canvas=i=>App.state.thumbMap.get(pages[i].id).canvas;
+  assert.equal(canvas(0).width,1024);
+  assert.equal(canvas(2).width,1);
+  assert.equal(canvas(2).style.aspectRatio,'1 / 1');
+  assert.equal(pages[2].thumbRenderedVersion,-1);
+  assert.equal(canvas(13).width,1024);
+  index=2;
+  App.queueVisibleThumbRenders();
+  await process();
+  assert.equal(canvas(2).width,1024);
+  assert.equal(pages[2].thumbRenderedVersion,1);
+});
+
+test('dense selection uses indexed bounds at rest and fresh geometry while dragging',async()=>{
+  const objects=Array.from({length:500},(_,i)=>({id:'o'+i,bboxPdf:{x:i,y:0,w:1,h:2}}));
+  const page={id:'a',nativePdfObjects:objects,nativePdfViewportTransform:[1,0,0,1,0,0]};
+  const App=baseApp([page]);
+  await load(App,['pdf/08_pdf_native_objects_ui']);
+  App.transformPdfPoint=(m,x,y)=>({x:x+m[4],y:y+m[5]});
+  await App.buildNativePdfObjectSpatialIndex(page,{yieldControl:async()=>{}});
+  const original=App.getNativePdfObjectUiCorners;
+  let calls=0;
+  App.getNativePdfObjectUiCorners=(...args)=>{calls++;return original(...args)};
+  assert.equal(App.getNativePdfSelectionFrame(page,objects).bounds.w,500);
+  assert.equal(calls,0);
+  App.state.drag={type:'nativePdfObjectMove'};
+  objects[499].transformPdf=[1,0,0,1,20,0];
+  assert.equal(App.getNativePdfSelectionFrame(page,objects).bounds.w,520);
+  assert.equal(calls,500);
+});
+
+test('page metadata requests are bounded, ordered and never commit a partial file',async()=>{
+  let serial=0, busy=0, peak=0, destroyed=0, broken=true;
+  const parsed={numPages:19,destroy(){destroyed++},async getPage(i){
+    peak=Math.max(peak,++busy);
+    await Promise.resolve();
+    busy--;
+    if (broken && i===11) throw Error('bad page');
+    return {rotate:i%2?0:90,getViewport:()=>({width:500+i,height:700})};
+  }};
+  const App=baseApp([]);
+  App.uid=()=>String(++serial);
+  App.logDiagnosticInfo=App.logDiagnosticWarning=App.debug=App.pushHistory=()=>{};
+  App.setSinglePageSelection=i=>{App.state.selectedPageIndex=i;};
+  await load(App,['pdf/04_pdf_cache','pdf/00_pdf_loader'],{pdfjsLib:{getDocument:()=>({promise:Promise.resolve(parsed)})}});
+  App.updateLargePdfMode=()=>{};
+  const file={type:'application/pdf',name:'test.pdf',arrayBuffer:async()=>new Uint8Array([37,80,68,70]).buffer};
+  await App.loadPdfFiles([file]);
+  assert.equal(App.state.pages.length,0);
+  assert.equal(App.pdfCache.size,0);
+  assert.equal(destroyed,1);
+  broken=false;
+  await App.loadPdfFiles([file]);
+  assert.ok(peak>1 && peak<=8);
+  assert.equal(App.state.pages.length,19);
+  App.state.pages.forEach((page,i)=>{
+    assert.equal(page.sourcePageIndex,i);
+    assert.equal(page.width,501+i);
+    assert.equal(page.pdfRotation,i%2?90:0);
+  });
+});

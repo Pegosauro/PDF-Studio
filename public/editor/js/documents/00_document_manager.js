@@ -167,6 +167,7 @@
   App.cancelDocumentRenderActivity = function cancelDocumentRenderActivity(state = App.state) {
     if (!state) return;
 
+    App.cancelWheelZoom?.(state);
     state.renderToken = Number(state.renderToken || 0) + 1;
     state.textLayerToken = Number(state.textLayerToken || 0) + 1;
 
@@ -214,6 +215,7 @@
     const shouldTrimHeavyCaches = !!state.isLargePdf || App.documents.order.length > 3;
     if (!shouldTrimHeavyCaches) return;
 
+    App.releaseThumbPixels?.(state);
     state.thumbMap?.clear?.();
     for (const page of state.pages || []) page.thumbRenderedVersion = -1;
     App.clearPdfCacheForPages?.(state.pages || []);
@@ -966,6 +968,7 @@
     if (!state) return;
     App.cancelDocumentRenderActivity?.(state);
     state.thumbMap?.forEach?.(item => item?.wrapper?.remove?.());
+    App.releaseThumbPixels?.(state);
     state.thumbMap?.clear?.();
     App.clearPdfCacheForPages?.(state.pages || []);
     state.pages = [];
