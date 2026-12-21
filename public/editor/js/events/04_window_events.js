@@ -21,7 +21,11 @@
   };
 
   App.onWindowResize = async function onWindowResize() {
-    if (!App.getCurrentPage()) return;
+    if (!App.getCurrentPage()) return false;
+    if (App.isSettingsPanelOpen?.()) {
+      App.scheduleSettingsRender?.("viewport");
+      return false;
+    }
 
     const wasFit = Math.abs(App.state.zoom - App.state.fitZoom) < 0.01;
     App.state.fitZoom = App.getFitZoom();
@@ -29,7 +33,9 @@
     if (wasFit) {
       App.state.zoom = App.state.fitZoom;
       await App.renderCurrentPage();
+      return true;
     }
+    return false;
   };
 
   App.bindEvents = function bindEvents() {

@@ -90,11 +90,12 @@ test("toolbar customization supports visibility while protecting Select", async 
   assert.match(source, /renderToolbarSettingsGuide/);
 });
 
-test("settings and filtered editor occupy separate layers", async () => {
+test("settings are isolated from the editor paint pass", async () => {
   const html = await read("public/editor/index.html");
   const css = await read("public/editor/style.css");
   assert.match(html, /<\/main>\s*<\/div>\s*<div class="settings-backdrop hidden"/);
-  assert.match(css, /body\.settings-open > \.app\s*\{[^}]*filter:\s*blur\(1\.5px\);[^}]*will-change:\s*filter/);
+  assert.match(css, /body\.settings-open > \.app,[\s\S]*?\{[^}]*visibility:\s*hidden/);
+  assert.doesNotMatch(css, /body\.settings-open > \.app\s*\{[^}]*filter:/);
   const backdrop = css.match(/\.settings-backdrop\s*\{[^}]+\}/)[0];
   assert.doesNotMatch(backdrop, /backdrop-filter/);
 });
@@ -116,7 +117,7 @@ test("opening and closing settings releases the editor layer and restores its pr
   const App = { state: {}, els: { settingsPanel: settings, settingsBtn: opener } };
   const document = { body, activeElement: opener, getElementById: () => backdrop, querySelectorAll: () => [appRoot, alreadyInert] };
   vm.runInNewContext(await read("public/editor/js/ui/11_settings_panel.js"), {
-    window: { PDFStudio: App }, document, requestAnimationFrame: callback => callback()
+    window: { PDFStudio: App }, document, requestAnimationFrame: callback => callback(), clearTimeout, setTimeout
   });
   App.activateSettingsTab = () => {};
   App.syncSettingsPanel = () => {};
@@ -132,4 +133,51 @@ test("opening and closing settings releases the editor layer and restores its pr
   assert.equal(appRoot.inert, false);
   assert.equal(alreadyInert.inert, true);
   assert.equal(focused, opener);
+});
+
+test("PDF rendering preferences are coalesced until settings close", async () => {
+  const timers = new Map(), calls = [];
+  let hidden = false, i = 0;
+  const panel = { classList: { contains: () => hidden, add: () => { hidden = true; } } };
+  const App = {
+    state: {}, els: { settingsPanel: panel },
+    getCurrentPage: () => ({}), invalidateThumbnailRenderCache: () => calls.push("invalidate"),
+    renderCurrentPage: async () => calls.push("page"), renderThumbs: async () => calls.push("thumbs"),
+    renderOverlay: () => calls.push("overlay"), processThumbRenderQueue: () => calls.push("resume")
+  };
+  vm.runInNewContext(await read("public/editor/js/ui/11_settings_panel.js"), {
+    window: { PDFStudio: App },
+    document: { getElementById: () => null, body: { classList: { remove() {} } } },
+    clearTimeout: id => timers.delete(id),
+    setTimeout: fn => { timers.set(++i, fn); return i; }
+  });
+  App.scheduleSettingsRender("mainRenderQuality");
+  App.scheduleSettingsRender("thumbnailQuality");
+  App.scheduleSettingsRender("performanceMode");
+  App.applySettingsSideEffects("handleSize");
+  assert.equal(timers.size, 0);
+  assert.deepEqual(calls, []);
+  App.closeSettingsPanel();
+  assert.equal(timers.size, 1);
+  await [...timers.values()][0]();
+  assert.deepEqual(calls, ["invalidate", "page", "thumbs", "resume"]);
+});
+
+test("backup sizes use binary byte length without converting PDF buffers to text", async () => {
+  const App = {};
+  vm.runInNewContext(await read("public/editor/js/ui/11a_settings_features.js"), { window: { PDFStudio: App }, Blob });
+  const binary = new Uint8Array(1024);
+  binary.toString = () => { throw Error("must not stringify the PDF data"); };
+  const record = { sources: [{ data: binary }, { data: "YQ==" }], pages: [{}] };
+  const size = App.getBackupRecordSizeBytes(record);
+  assert.equal(size, 1024 + 1 + new Blob([JSON.stringify({ ...record, sources: [] })]).size);
+});
+
+test("thumbnail queue remains pending while settings are open", async () => {
+  const entry = {};
+  const App = { performance: { thumbRenderQueue: [entry] }, isSettingsPanelOpen: () => true };
+  vm.runInNewContext(await read("public/editor/js/thumbnails/00_thumb_cache.js"), { window: { PDFStudio: App } });
+  await App.processThumbRenderQueue();
+  assert.deepEqual(App.performance.thumbRenderQueue, [entry]);
+  assert.ok(!App.performance.thumbRenderRunning);
 });

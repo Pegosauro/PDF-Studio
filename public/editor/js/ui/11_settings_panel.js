@@ -176,7 +176,7 @@
     if (body) {
       body.dataset.performanceMode = App.getSetting("performanceMode");
       body.dataset.uiScale = App.getSetting("uiScale");
-      App.scheduleCommentLayout?.();
+      if (!App.isSettingsPanelOpen?.()) App.scheduleCommentLayout?.();
       body.dataset.toolbarSize = App.getSetting("toolbarSize");
       body.classList.toggle("reduce-effects", !!App.getSetting("reduceEffects"));
       body.classList.toggle("increased-contrast", !!App.getSetting("increasedContrast"));
@@ -197,18 +197,21 @@
     document.getElementById("performanceCustomBadge")?.classList.toggle("hidden", !App.isPerformanceCustomized?.());
   };
 
-  App.syncSettingsPanel = function syncSettingsPanel() {
+  App.syncSettingsPanel = function syncSettingsPanel(keys = null) {
     document.querySelectorAll("[data-setting-key]").forEach(control => {
-      const value = App.getSetting(control.dataset.settingKey);
-      if (control.type === "checkbox") control.checked = !!value;
-      else if (control.type === "radio") control.checked = String(control.value) === String(value);
-      else control.value = String(value);
-      if (control.dataset.settingKey === "baseTextFont") App.syncFontPickerFromSelect?.(control);
+      const key = control.dataset.settingKey;
+      if (keys && !keys.includes(key)) return;
+      const value = App.getSetting(key);
+      if (control.type === "checkbox" || control.type === "radio") {
+        const checked = control.type === "checkbox" ? !!value : String(control.value) === String(value);
+        if (control.checked !== checked) control.checked = checked;
+      } else if (control.value !== String(value)) control.value = String(value);
+      if (key === "baseTextFont") App.syncFontPickerFromSelect?.(control);
     });
     document.querySelectorAll('[data-setting-key="backupDelay"], [data-setting-key="backupMaxSessions"]').forEach(control => {
       control.disabled = !App.getSetting("backupEnabled");
     });
-    App.syncDocumentTextFontSettingUi?.();
+    if (!keys || keys.includes("baseTextFont")) App.syncDocumentTextFontSettingUi?.();
     App.updateSettingsModifiedIndicators?.();
   };
 
@@ -230,30 +233,70 @@
     App.state.settingsSaveNoteTimer = setTimeout(() => note.classList.remove("settings-save-note-active"), 1200);
   };
 
+  // Preferences are saved immediately. Expensive PDF work is coalesced and
+  // postponed until the modal closes, so scrolling never competes for it.
+  const pendingRender = new Set();
+  let pendingOverlay = false;
+  let renderTimer = null;
+  App.isSettingsPanelOpen = () => {
+    const panel = App.els?.settingsPanel;
+    return !!panel && !panel.classList.contains("hidden");
+  };
+
+  function requestSettingsRender() {
+    clearTimeout(renderTimer);
+    renderTimer = null;
+    if (App.isSettingsPanelOpen()) return;
+    if (!pendingRender.size && !pendingOverlay) return;
+    renderTimer = setTimeout(async () => {
+      renderTimer = null;
+      if (App.isSettingsPanelOpen()) return;
+      const keys = [...pendingRender];
+      pendingRender.clear();
+      const overlay = pendingOverlay;
+      pendingOverlay = false;
+      const redrawPdf = keys.some(key => ["mainRenderQuality", "performanceMode"].includes(key));
+      const redrawThumbs = keys.some(key => ["thumbnailQuality", "sidebarThumbnailSize", "performanceMode"].includes(key));
+      try {
+        if (redrawThumbs) App.invalidateThumbnailRenderCache?.();
+        const resized = keys.includes("viewport") && await App.onWindowResize?.();
+        if (!resized && redrawPdf && App.getCurrentPage?.()) await App.renderCurrentPage?.();
+        else if (!resized && overlay) App.renderOverlay?.();
+        if (redrawThumbs) await App.renderThumbs?.();
+      } catch (error) {
+        App.debug?.("Impossibile aggiornare il documento dopo le impostazioni", error);
+      } finally {
+        App.processThumbRenderQueue?.();
+      }
+    }, 60);
+  }
+
   App.scheduleSettingsRender = function scheduleSettingsRender(key) {
-    clearTimeout(App.state.settingsRenderTimer);
-    App.state.settingsRenderTimer = setTimeout(async () => {
-      App.invalidateThumbnailRenderCache?.();
-      if (["mainRenderQuality", "performanceMode"].includes(key) && App.getCurrentPage?.()) await App.renderCurrentPage?.();
-      await App.renderThumbs?.();
-    }, 180);
+    pendingRender.add(key);
+    requestSettingsRender();
   };
 
   App.updateSettingFromControl = function updateSettingFromControl(control) {
     const key = control?.dataset?.settingKey;
     if (!key || !Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, key)) return;
     const rawValue = control.type === "checkbox" ? control.checked : control.value;
-    App.appSettings[key] = App.normalizeAppSettingValue(key, rawValue);
+    const next = App.normalizeAppSettingValue(key, rawValue);
+    if (App.getSetting(key) === next) return;
+    App.appSettings[key] = next;
     if (key === "performanceMode") App.applyPerformancePreset?.(App.appSettings[key]);
     App.saveSettingsToStorage?.();
-    App.applySettingsToDocument?.();
-    App.syncSettingsPanel?.();
+    if (["theme", "uiScale", "toolbarSize", "selectionColor", "selectionOutlineWidth", "handleColor", "handleSize", "sidebarThumbnailSize", "activePageColor", "highlightActivePage", "performanceMode", "cachePolicy", "reduceEffects", "increasedContrast"].includes(key)) App.applySettingsToDocument?.();
+    App.syncSettingsPanel?.(key === "performanceMode" ? [key, "thumbnailQuality", "mainRenderQuality", "cachePolicy"] : [key]);
     App.showSettingsSavedNote?.();
     App.applySettingsSideEffects?.(key);
   };
 
   App.applySettingsSideEffects = function applySettingsSideEffects(key) {
-    if (["handleColor", "handleSize", "selectionColor", "selectionOutlineWidth"].includes(key)) App.renderOverlay?.();
+    if (["handleColor", "handleSize", "selectionColor", "selectionOutlineWidth"].includes(key)) {
+      if (App.isSettingsPanelOpen()) pendingOverlay = true;
+      else App.renderOverlay?.();
+    }
+    if (key === "commentMode" && !App.isSettingsPanelOpen()) App.scheduleCommentLayout?.();
     if (["thumbnailQuality", "sidebarThumbnailSize", "activePageColor", "highlightActivePage", "mainRenderQuality", "performanceMode", "cachePolicy"].includes(key)) App.scheduleSettingsRender?.(key);
     if (["backupEnabled", "backupDelay"].includes(key)) {
       clearTimeout(App.localBackup?.timer);
@@ -267,7 +310,8 @@
     if (key === "smartGuidesEnabled" && !App.getSetting("smartGuidesEnabled")) {
       App.state.snapLockedActive = false;
       App.clearSmartGuides?.();
-      App.queueRenderOverlay?.();
+      if (App.isSettingsPanelOpen()) pendingOverlay = true;
+      else App.queueRenderOverlay?.();
     }
     if (key === "keepActiveThumbVisible" && !App.getSetting("keepActiveThumbVisible")) App.cancelSelectedThumbScroll?.();
     if (key === "baseTextFont" && !App.getActiveDocument?.() && !App.state?.pages?.length) {
@@ -337,7 +381,10 @@
     App.els.settingsBtn?.setAttribute("aria-expanded", "false");
     settingsBackground.forEach(([node, wasInert]) => { node.inert = wasInert; });
     settingsBackground = [];
-    App.state.settingsPreviousFocus?.focus?.();
+    App.state.settingsPreviousFocus?.focus?.({ preventScroll: true });
+    App.scheduleCommentLayout?.();
+    requestSettingsRender();
+    if (!pendingRender.size && !pendingOverlay) App.processThumbRenderQueue?.();
   };
 
   App.toggleSettingsPanel = function toggleSettingsPanel(event) {
@@ -358,7 +405,7 @@
     App.showSettingsSavedNote?.("Impostazioni ripristinate.");
     App.applySettingsSideEffects?.("backupEnabled");
     App.applySettingsSideEffects?.("baseTextFont");
-    App.scheduleSettingsRender?.("mainRenderQuality");
+    App.scheduleSettingsRender?.("performanceMode");
   };
 
   App.resetSettingsCategory = async function resetSettingsCategory() {

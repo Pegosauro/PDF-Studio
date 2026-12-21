@@ -66,6 +66,7 @@
 
   function layout() {
     frame = 0;
+    if (App.isSettingsPanelOpen?.()) return;
     const { stageWrap: wrap, stage } = App.els;
     if (!wrap || !stage) return;
     if (!rail) init(wrap);
@@ -143,5 +144,5 @@
     }
     leaders.replaceChildren(paths);
   }
-  App.scheduleCommentLayout = () => { if (!frame) frame = requestAnimationFrame(layout); };
+  App.scheduleCommentLayout = () => { if (!frame && !App.isSettingsPanelOpen?.()) frame = requestAnimationFrame(layout); };
 })(window.PDFStudio);

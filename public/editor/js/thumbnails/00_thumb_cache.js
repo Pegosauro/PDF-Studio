@@ -154,12 +154,12 @@
   };
 
   App.processThumbRenderQueue = async function processThumbRenderQueue() {
-    if (App.performance.thumbRenderRunning) return;
+    if (App.performance.thumbRenderRunning || App.isSettingsPanelOpen?.()) return;
 
     App.performance.thumbRenderRunning = true;
 
     try {
-      while (App.performance.thumbRenderQueue.length) {
+      while (App.performance.thumbRenderQueue.length && !App.isSettingsPanelOpen?.()) {
         const entry = App.performance.thumbRenderQueue.shift();
         const { page: pageInfo, state } = entry;
         if (state !== App.state) continue;
@@ -189,7 +189,7 @@
     } finally {
       App.performance.thumbRenderRunning = false;
 
-      if (App.performance.thumbRenderQueue.length) {
+      if (App.performance.thumbRenderQueue.length && !App.isSettingsPanelOpen?.()) {
         requestAnimationFrame(() => App.processThumbRenderQueue?.());
       }
     }

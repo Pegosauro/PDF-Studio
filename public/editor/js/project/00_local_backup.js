@@ -39,13 +39,19 @@
     });
   };
 
+  function notifyBackupListChange(id) {
+    if (id === WORKSPACE_KEY || String(id).startsWith("reload:")) return;
+    App.invalidateSettingsBackupList?.();
+    try { localStorage.setItem("pdfStudio.backupListChanged", String(Date.now())); } catch {}
+  }
+
   App.writeBackupRecord = async function writeBackupRecord(record) {
     const db = await App.openBackupDb();
 
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).put(record);
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => { notifyBackupListChange(record.id); resolve(); };
       tx.onerror = () => reject(tx.error);
     }).finally(() => db.close());
   };
@@ -78,7 +84,7 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).delete(id);
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => { notifyBackupListChange(id); resolve(); };
       tx.onerror = () => reject(tx.error);
     }).finally(() => db.close());
   };

@@ -268,9 +268,16 @@
     const list = document.getElementById("toolbarToolsSettingsList");
     const toolbar = App.getMainToolbar?.();
     if (!list || !toolbar) return;
-    list.replaceChildren();
+    const buttons = [...toolbar.querySelectorAll(TOOL_ITEM_SELECTOR)];
+    const signature = JSON.stringify(buttons.map(button => [
+      App.getToolbarItemId?.(button), button.classList.contains("toolbar-hidden-tool"),
+      button.querySelector("img")?.getAttribute("src"), button.getAttribute("aria-label")
+    ]));
+    if (list.settingsGuideSignature === signature) return;
+    list.settingsGuideSignature = signature;
+    const fragment = document.createDocumentFragment();
 
-    toolbar.querySelectorAll(TOOL_ITEM_SELECTOR).forEach(button => {
+    buttons.forEach(button => {
       const id = App.getToolbarItemId?.(button);
       if (!id) return;
       const info = TOOL_GUIDE[id] || [button.getAttribute("aria-label") || id, button.title || "Strumento dell’editor."];
@@ -306,8 +313,9 @@
       toggle.addEventListener("change", () => App.setToolbarToolVisibility?.(id, toggle.checked));
 
       row.append(icon, copy, toggle);
-      list.appendChild(row);
+      fragment.appendChild(row);
     });
+    list.replaceChildren(fragment);
   };
 
   App.bindToolbarSettingsActions = function bindToolbarSettingsActions() {

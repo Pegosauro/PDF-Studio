@@ -7648,19 +7648,35 @@ body.settings-open {
   overflow: hidden;
 }
 
-/* Keep the editor on a separate filtered layer while the dialog scrolls.
-   Filtering the editor itself avoids sampling the backdrop at every repaint
-   of the settings panel. The layer is released as soon as the panel closes. */
-body.settings-open > .app {
-  filter: blur(1.5px);
-  will-change: filter;
-}
-
+/* The settings dialog has no live blur. Keep the underlying editor out of
+   the paint pass; its geometry and document state remain unchanged. */
+body.settings-open > .app,
 body.settings-open > :is(#commentComposer, #commentMargin, #commentLeaders, #cropQuickActions) {
-  filter: blur(1.5px);
+  visibility: hidden;
   pointer-events: none;
 }
 
+.settings-backdrop {
+  background: #74787f;
+}
+
+html[data-theme="dark"] .settings-backdrop {
+  background: #292c30;
+}
+
+.settings-panel {
+  box-shadow: 0 8px 26px rgba(19, 23, 28, .22);
+}
+
+.settings-body {
+  overscroll-behavior: contain;
+}
+
+/* Feedback stays instantaneous even on slower integrated graphics. */
+.settings-panel .settings-switch,
+.settings-panel .settings-switch::after {
+  transition: none;
+}
 
 html[data-theme="dark"] .topbar-primary .brand {
   border-color: var(--line);

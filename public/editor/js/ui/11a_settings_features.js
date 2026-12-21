@@ -50,7 +50,7 @@
     const items = SHORTCUT_DEFINITIONS.filter(item => item.label.toLowerCase().includes(normalized));
     list.replaceChildren();
     if (!items.length) {
-      const empty = document.createElement("div"); empty.className = "settings-empty"; empty.textContent = "Nessun comando trovato."; list.append(empty); return;
+      const empty = document.createElement("div"); empty.className = "settings-empty"; empty.textContent = "Nessun comando trovato."; list.append(empty); return true;
     }
     for (const item of items) {
       const row = document.createElement("div"); row.className = "settings-shortcut-row";
@@ -90,7 +90,16 @@
   };
 
   App.getBackupRecordSizeBytes = function getBackupRecordSizeBytes(record) {
-    const sourceBytes = (record?.sources || []).reduce((total, source) => total + Math.ceil(String(source?.data || "").length * 0.75), 0);
+    const sourceBytes = (record?.sources || []).reduce((total, source) => {
+      const data = source?.data;
+      // Binary PDFs can be hundreds of MB. String(typedArray) expands the
+      // complete buffer into decimal text and can freeze the settings dialog.
+      if (typeof data === "string") {
+        const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+        return total + Math.max(0, Math.floor(data.length * 3 / 4) - padding);
+      }
+      return total + (Number(data?.byteLength ?? data?.size ?? 0) || 0);
+    }, 0);
     const metadataBytes = new Blob([JSON.stringify({ ...record, sources: [] })]).size;
     return sourceBytes + metadataBytes;
   };
@@ -121,15 +130,32 @@
     return true;
   };
 
-  App.refreshSettingsBackupList = async function refreshSettingsBackupList() {
+  let backupListRequest = null;
+  let backupListRevision = 0;
+  let renderedBackupRevision = -1;
+  App.invalidateSettingsBackupList = () => { backupListRevision++; };
+  App.refreshSettingsBackupList = function refreshSettingsBackupList(force = false) {
+    if (force) App.invalidateSettingsBackupList();
+    if (backupListRequest) return backupListRequest;
+    if (renderedBackupRevision === backupListRevision) return Promise.resolve();
+    const revision = backupListRevision;
+    backupListRequest = renderBackupList().then(ok => {
+      if (ok) renderedBackupRevision = revision;
+    }).finally(() => { backupListRequest = null; });
+    return backupListRequest;
+  };
+
+  async function renderBackupList() {
     const list = document.getElementById("settingsBackupList");
     if (!list) return;
     list.innerHTML = '<div class="settings-empty">Caricamento backup…</div>';
     try {
       const records = (await App.readAllBackupRecords?.() || [])
         .filter(record => Array.isArray(record.pages) && record.pages.length)
+        .map(record => ({ id: record.id, documentName: record.documentName, savedAt: record.savedAt,
+          pageCount: record.pages.length, bytes: App.getBackupRecordSizeBytes(record) }))
         .sort((a, b) => String(b.savedAt || "").localeCompare(String(a.savedAt || "")));
-      const totalBytes = records.reduce((total, record) => total + App.getBackupRecordSizeBytes(record), 0);
+      const totalBytes = records.reduce((total, record) => total + record.bytes, 0);
       const usage = document.getElementById("settingsBackupUsage");
       if (usage) usage.textContent = `${records.length} ${records.length === 1 ? "sessione" : "sessioni"} · ${App.formatStorageSize(totalBytes)}`;
       list.replaceChildren();
@@ -141,14 +167,16 @@
         const info = document.createElement("div");
         const name = document.createElement("strong"); name.textContent = record.documentName || "Documento senza nome";
         const meta = document.createElement("small");
-        meta.textContent = `${record.pages.length} pagine · ${App.formatStorageSize(App.getBackupRecordSizeBytes(record))} · ${record.savedAt ? new Intl.DateTimeFormat("it", { dateStyle: "short", timeStyle: "short" }).format(new Date(record.savedAt)) : "data non disponibile"}`;
+        meta.textContent = `${record.pageCount} pagine · ${App.formatStorageSize(record.bytes)} · ${record.savedAt ? new Intl.DateTimeFormat("it", { dateStyle: "short", timeStyle: "short" }).format(new Date(record.savedAt)) : "data non disponibile"}`;
         info.append(name, meta);
         const actions = document.createElement("div"); actions.className = "settings-backup-actions";
         const restore = document.createElement("button"); restore.className = "btn small"; restore.type = "button"; restore.textContent = "Ripristina";
         restore.addEventListener("click", async () => {
           const confirmed = await App.showCustomConfirm?.(`Vuoi ripristinare “${record.documentName || "Documento senza nome"}”? Le modifiche correnti non salvate verranno sostituite.`, { title: "Ripristina backup", confirmText: "Ripristina", type: "warning" });
           if (!confirmed) return;
-          await App.restoreLocalBackupState?.(record); App.closeSettingsPanel?.();
+          const stored = await App.readBackupRecord?.(record.id);
+          if (!stored) { await App.refreshSettingsBackupList?.(true); return; }
+          await App.restoreLocalBackupState?.(stored); App.closeSettingsPanel?.();
         });
         const remove = document.createElement("button"); remove.className = "btn small danger"; remove.type = "button"; remove.textContent = "Elimina";
         remove.addEventListener("click", async () => {
@@ -158,6 +186,7 @@
         });
         actions.append(restore, remove); row.append(info, actions); list.append(row);
       }
+      return true;
     } catch {
       list.innerHTML = '<div class="settings-empty is-error">Impossibile leggere i backup locali.</div>';
       const usage = document.getElementById("settingsBackupUsage");
@@ -231,7 +260,7 @@
         for (const id of Object.keys(App.DEFAULT_SHORTCUTS)) if (typeof payload.shortcuts[id] === "string") App.customShortcuts[id] = payload.shortcuts[id];
         App.saveCustomShortcuts?.();
       }
-      App.saveSettingsToStorage?.(); App.applySettingsToDocument?.(); App.syncSettingsPanel?.(); App.renderShortcutList?.(); App.scheduleSettingsRender?.("mainRenderQuality");
+      App.saveSettingsToStorage?.(); App.applySettingsToDocument?.(); App.syncSettingsPanel?.(); App.renderShortcutList?.(); App.scheduleSettingsRender?.("performanceMode");
       App.showSettingsSavedNote?.("Impostazioni importate correttamente.");
     } catch { App.showSettingsSavedNote?.("File impostazioni non valido."); }
   };
@@ -242,7 +271,8 @@
     App.updateSettingsModifiedIndicators?.();
     document.getElementById("shortcutSearchInput")?.addEventListener("input", event => App.renderShortcutList?.(event.target.value));
     document.getElementById("resetShortcutsBtn")?.addEventListener("click", () => App.resetCustomShortcuts?.());
-    document.getElementById("refreshBackupsBtn")?.addEventListener("click", () => App.refreshSettingsBackupList?.());
+    document.getElementById("refreshBackupsBtn")?.addEventListener("click", () => App.refreshSettingsBackupList?.(true));
+    window.addEventListener("storage", event => { if (event.key === "pdfStudio.backupListChanged") App.invalidateSettingsBackupList?.(); });
     document.getElementById("clearAllBackupsBtn")?.addEventListener("click", () => App.clearAllSettingsBackups?.());
     document.getElementById("clearRenderCacheBtn")?.addEventListener("click", () => App.clearRenderCachesFromSettings?.());
     document.getElementById("exportSettingsBtn")?.addEventListener("click", () => App.exportAllSettings?.());
