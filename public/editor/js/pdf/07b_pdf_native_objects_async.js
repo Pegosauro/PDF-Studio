@@ -164,7 +164,6 @@
         textSpan: object.textSpan,
         textSource: object.textSource,
         textValue: object.textValue,
-        textRecovery: object.textRecovery,
         streamIndex: object.streamIndex,
         streamLength: object.streamLength,
         rangeStart: object.rangeStart,

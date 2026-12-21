@@ -59,7 +59,7 @@ self.addEventListener("message", async event => {
   try {
     const bytes = getSourceBytes(event.data);
     const pageIndex = Math.max(0, Number(event.data?.pageIndex) || 0);
-    const doc = await loadSource(bytes, type === "render" || (type === "clipboard" && event.data.objects?.some(o=>o.textRecovery)));
+    const doc = await loadSource(bytes, type === "render");
     self.PDFStudio.assertNativePdfUnprotected(doc);
 
     if (type === "clipboard") {
@@ -76,13 +76,13 @@ self.addEventListener("message", async event => {
     }
 
     if (type === "preview") {
-      const delta = await self.PDFStudio.buildNativePreviewDelta(doc, bytes, pageIndex, event.data.nativeObjects);
+      const delta = self.PDFStudio.buildNativePreviewDelta(doc, bytes, pageIndex, event.data.nativeObjects);
       self.postMessage({ requestId, type, result:delta.buffer }, [delta.buffer]);
       return;
     }
 
     if (type === "render") {
-      await self.PDFStudio.applyNativePdfObjectsToDocument(doc, pageIndex, event.data?.nativeObjects || []);
+      self.PDFStudio.applyNativePdfObjectsToDocument(doc, pageIndex, event.data?.nativeObjects || []);
       const renderedBytes = new Uint8Array(await doc.save({
         useObjectStreams: false,
         updateFieldAppearances: false

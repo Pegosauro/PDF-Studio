@@ -266,7 +266,7 @@
       merged.push(!previous ? object : {
         ...object,
         deleted: !!previous.deleted,
-        ...(typeof previous.textValue === "string" ? {textValue:previous.textValue,textRecovery:previous.textRecovery,bboxPdf:{...previous.bboxPdf}} : {}),
+        ...(typeof previous.textValue === "string" ? {textValue:previous.textValue,bboxPdf:{...previous.bboxPdf}} : {}),
         transformPdf: Array.isArray(previous.transformPdf) ? [...previous.transformPdf] : object.transformPdf,
         txPdf: Number(previous.txPdf || 0),
         tyPdf: Number(previous.tyPdf || 0),
@@ -2098,18 +2098,16 @@
     }
   };
 
-  App.commitNativePdfText = async function(page, object, field, value, recovery) {
+  App.commitNativePdfText = async function(page, object, field, value) {
     if (App.getCurrentPage?.() !== page || App.isNativePdfProtected?.(page) ||
         object.deleted || !object.textSource || App.getNativePdfObjectById(object.id,page) !== object ||
         value === (object.textValue ?? field.original)) return false;
-    const {width} = App.prepareNativePdfTextEdit(field,value,recovery);
+    const {width} = App.prepareNativePdfTextEdit(field,value);
     const index = App.state.selectedPageIndex;
     App.pushHistory?.("modifica testo PDF originale", {pageOnly:true});
     App.cancelPendingNativePdfObjectRender?.();
     if (value === field.original) delete object.textValue;
     else object.textValue = value;
-    if (recovery && App.getMissingNativePdfGlyphs(field,value).length) object.textRecovery = recovery;
-    else delete object.textRecovery;
     object.bboxPdf = {...object.bboxPdf,w:width};
     App.invalidateNativePdfObjectCache?.(page);
     App.invalidateNativePdfObjectSpatialIndex?.(page);
@@ -2135,7 +2133,7 @@
     let field;
     try {
       field = await App.readNativePdfTextFieldResponsive(page,object);
-      App.prepareNativePdfTextEdit(field,object.textValue ?? field.original,object.textRecovery);
+      App.prepareNativePdfTextEdit(field,object.textValue ?? field.original);
     } catch (error) {
       if (request === textRequest && App.getCurrentPage?.() === page) {
         App.showToast?.(error.message || "Font PDF non disponibile.", "warning");
@@ -2150,99 +2148,40 @@
     dialog.setAttribute("aria-label","Modifica testo PDF");
     dialog.innerHTML = '<form><label for="nativeTextValue">Modifica testo</label><small></small>' +
       '<input id="nativeTextValue" autocomplete="off" spellcheck="false" aria-describedby="nativeTextHint">' +
-      '<p id="nativeTextHint" aria-live="polite"></p>' +
-      '<div class="native-font-recovery" hidden><button class="btn" type="button" data-recover>Recupera font</button> ' +
-      '<button class="btn" type="button" data-font-file>Scegli TTF/OTF</button>' +
-      '<input type="file" accept=".ttf,.otf" hidden></div><footer>' +
-      '<button class="btn" type="button" data-cancel>Annulla</button><button class="btn primary" type="submit">Applica</button>' +
+      '<p id="nativeTextHint" aria-live="polite"></p><footer>' +
+      '<button class="btn" type="button">Annulla</button><button class="btn primary" type="submit">Applica</button>' +
       '</footer></form>';
     const input = dialog.querySelector("input");
     const hint = dialog.querySelector("p");
     const submit = dialog.querySelector('[type="submit"]');
     input.value = object.textValue ?? field.original;
     dialog.querySelector("small").textContent = field.name + " · Dimensione originale";
-    const session = App.getActiveDocument?.();
-    const recoveryPanel = dialog.querySelector(".native-font-recovery");
-    const fileInput = dialog.querySelector('[type="file"]');
-    const recoverButton = dialog.querySelector("[data-recover]");
-    let recovery = object.textRecovery, timer, generation = 0, closed = false, attempted = null;
     const validate = () => {
       try {
-        const {width} = App.prepareNativePdfTextEdit(field,input.value,recovery);
-        const temporary = App.getMissingNativePdfGlyphs(field,input.value).length > 0;
-        hint.textContent = (temporary ? "Font recuperato temporaneamente. " : "") +
-          (width > field.spec.width + 0.1
+        const {width} = App.prepareNativePdfTextEdit(field,input.value);
+        hint.textContent = width > field.spec.width + 0.1
           ? "Testo più largo dell’originale. Controlla che non si sovrapponga ad altri elementi."
-          : "Font e altezza restano invariati.");
+          : "Font e altezza restano invariati.";
         input.removeAttribute("aria-invalid");
         submit.disabled = false;
-        recoveryPanel.hidden = true;
-        return true;
       } catch (error) {
         hint.textContent = error.message;
         input.setAttribute("aria-invalid","true");
         submit.disabled = true;
-        recoveryPanel.hidden = error.code !== "NATIVE_GLYPH_MISSING";
-        return false;
       }
     };
-    const recover = async (mode,file) => {
-      clearTimeout(timer);
-      const current = ++generation, value = input.value;
-      if (validate() || recoveryPanel.hidden || closed) return;
-      attempted = value;
-      recoverButton.disabled = true;
-      hint.textContent = "Ricerca del font originale…";
-      try {
-        const result = await App.recoverNativePdfFont(session,field,value,mode,file);
-        if (closed || current !== generation || value !== input.value) return;
-        if (result) {
-          recovery = result;
-          validate();
-        } else {
-          validate();
-          hint.textContent = mode === "automatic"
-            ? "Mancano alcuni caratteri. Recupera il font originale dal PC o online."
-            : "Font originale non trovato o non compatibile. Puoi scegliere il file TTF/OTF originale.";
-        }
-      } catch (error) {
-        if (!closed && current === generation) {
-          validate();
-          hint.textContent = error.message || "Impossibile recuperare il font.";
-        }
-      } finally {
-        if (current === generation) recoverButton.disabled = false;
-      }
-    };
-    input.addEventListener("input",() => {
-      clearTimeout(timer);
-      generation++;
-      recoverButton.disabled = false;
-      if (!validate() && !recoveryPanel.hidden && attempted !== input.value) {
-        timer = setTimeout(()=>recover("automatic"),350);
-      }
-    });
-    recoverButton.title = "Cerca nel PC e, se necessario, nei font liberi online";
-    recoverButton.onclick = () => recover("requested");
-    dialog.querySelector("[data-font-file]").onclick = () => fileInput.click();
-    fileInput.onchange = () => {
-      const file = fileInput.files?.[0];
-      fileInput.value = "";
-      if (file) recover("file",file);
-    };
+    input.addEventListener("input",validate);
     dialog.addEventListener("keydown",event => event.stopPropagation());
     dialog.addEventListener("paste",event => event.stopPropagation());
-    dialog.querySelector("[data-cancel]").onclick = () => dialog.close();
-    dialog.addEventListener("close",() => {
-      closed = true; generation++; clearTimeout(timer); dialog.remove();
-    },{once:true});
+    dialog.querySelector('[type="button"]').onclick = () => dialog.close();
+    dialog.addEventListener("close",() => dialog.remove(),{once:true});
     dialog.querySelector("form").onsubmit = async event => {
       event.preventDefault();
       validate();
       if (submit.disabled) return;
       dialog.close();
       try {
-        await App.commitNativePdfText(page,object,field,input.value,recovery);
+        await App.commitNativePdfText(page,object,field,input.value);
       } catch (error) {
         App.showToast?.(error.message || "Errore durante l’aggiornamento del testo.","error");
       }
