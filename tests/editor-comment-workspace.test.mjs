@@ -55,8 +55,31 @@ test("comment popovers open with the textarea, without a separate Edit control",
   ]);
   assert.doesNotMatch(html, /id="commentEdit"/);
   assert.match(html, /id="commentText"/);
-  assert.match(native, /form\.className = "native-pdf-comment-popup-form"/);
+  assert.match(native, /App\.openImportedComment/);
+  assert.match(code, /App\.commitNativePdfCommentEdit/);
   assert.doesNotMatch(native, /setEditing\(|<span>Modifica<\/span>/);
   assert.match(css, /\.ann-comment svg,\s*\.native-pdf-comment svg\s*\{\s*width: 15px;\s*height: 15px;/);
   assert.match(css, /\.ann-comment::after,\s*\.native-pdf-comment::after\s*\{[^}]*inset: -8px;/);
+});
+
+test("comment preferences persist independently from document authors", async () => {
+  const script = await readFile(new URL("../public/editor/js/ui/11_settings_panel.js", import.meta.url), "utf8");
+  const values = new Map();
+  const app = {};
+  vm.runInNewContext(script, {
+    window: { PDFStudio: app },
+    localStorage: { getItem: k => values.get(k), setItem: (k, v) => values.set(k, v) }
+  });
+  app.applySettingsToDocument = () => {};
+  app.syncSettingsPanel = () => {};
+  assert.equal(app.getSetting("commentMode"), "float");
+  assert.equal(app.normalizeAppSettingValue("commentMode", "unknown"), "float");
+  Object.assign(app.appSettings, { commentMode: "margin", commentAuthor: "  Anna B.  " });
+  app.saveSettingsToStorage();
+  app.appSettings = {};
+  app.loadSettingsFromStorage();
+  assert.equal(app.getSetting("commentMode"), "margin");
+  assert.equal(app.getSetting("commentAuthor"), "Anna B.");
+  assert.equal(app.normalizeAppSettingValue("commentAuthor", {}), "");
+  assert.equal(app.normalizeAppSettingValue("commentAuthor", "X".repeat(150)).length, 120);
 });

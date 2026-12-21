@@ -6,6 +6,7 @@
 (function (App) {
   const STORAGE_KEY = "pdfstudio_app_settings_v1";
   const DEFAULT_SETTINGS = {
+    commentMode: "float", commentAuthor: "",
     theme: "system", uiScale: "comfortable", toolbarSize: "normal", initialZoom: "fit", startupTool: "select", baseTextFont: "Helvetica",
     wheelZoomSpeed: 100, selectionColor: "#d71920", handleColor: "#d71920", handleSize: 12,
     selectionOutlineWidth: 2, thumbnailQuality: "medium", mainRenderQuality: "high", performanceMode: "auto",
@@ -22,6 +23,7 @@
   ]);
   const COLOR_KEYS = new Set(["selectionColor", "handleColor", "activePageColor"]);
   const ENUMS = {
+    commentMode: ["float", "margin"],
     theme: ["system", "light", "dark"], uiScale: ["compact", "comfortable", "large"], toolbarSize: ["compact", "normal", "large"],
     initialZoom: ["fit", "100", "125", "150"], startupTool: ["select", "pdf-object", "text", "highlight", "comment"],
     thumbnailQuality: ["low", "medium", "high", "max"], mainRenderQuality: ["normal", "high", "max"],
@@ -35,6 +37,7 @@
     quality: { thumbnailQuality: "max", mainRenderQuality: "max", cachePolicy: "high" }
   };
   const SETTINGS_CATEGORY_KEYS = {
+    comments: ["commentMode", "commentAuthor"],
     general: ["theme", "uiScale", "toolbarSize", "reduceEffects", "increasedContrast", "initialZoom"],
     editing: ["wheelZoomSpeed", "dragSensitivity", "rotationSnapStep", "smartGuidesEnabled"],
     tools: ["startupTool", "keepToolActive", "baseTextFont"],
@@ -55,6 +58,7 @@
   };
 
   App.normalizeAppSettingValue = function normalizeAppSettingValue(key, value) {
+    if (key === "commentAuthor") return typeof value === "string" ? value.trim().slice(0, 120) : "";
     if (CHECK_KEYS.has(key)) return !!value;
     if (COLOR_KEYS.has(key)) return App.normalizeHexColor(value, DEFAULT_SETTINGS[key]);
     if (ENUMS[key]) return ENUMS[key].includes(String(value)) ? String(value) : DEFAULT_SETTINGS[key];
@@ -172,6 +176,7 @@
     if (body) {
       body.dataset.performanceMode = App.getSetting("performanceMode");
       body.dataset.uiScale = App.getSetting("uiScale");
+      App.scheduleCommentLayout?.();
       body.dataset.toolbarSize = App.getSetting("toolbarSize");
       body.classList.toggle("reduce-effects", !!App.getSetting("reduceEffects"));
       body.classList.toggle("increased-contrast", !!App.getSetting("increasedContrast"));
@@ -385,6 +390,10 @@
       const target = buttons[(buttons.indexOf(button) + direction + buttons.length) % buttons.length];
       target.focus(); App.activateSettingsTab?.(target.dataset.settingsTab);
     }));
+    document.querySelector('[data-setting-key="commentAuthor"]')?.addEventListener("input", event => {
+      App.appSettings.commentAuthor = App.normalizeAppSettingValue("commentAuthor", event.target.value);
+      App.saveSettingsToStorage();
+    });
     document.querySelectorAll("[data-setting-key]").forEach(control => control.addEventListener(control.type === "range" ? "input" : "change", () => App.updateSettingFromControl(control)));
     document.addEventListener("keydown", event => {
       const panel = App.els.settingsPanel;
