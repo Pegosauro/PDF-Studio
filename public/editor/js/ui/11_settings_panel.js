@@ -298,9 +298,16 @@
   App.getSettingsFocusable = () => [...(App.els.settingsPanel?.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])') || [])]
     .filter(element => !element.closest(".hidden") && element.getClientRects().length);
 
+  // Settings are outside the editor's rendering layer. Remember the existing
+  // inert state so closing the dialog cannot unlock another modal's background.
+  let settingsBackground = [];
   App.openSettingsPanel = function openSettingsPanel(tab = "general") {
     const panel = App.els.settingsPanel;
     if (!panel) return;
+    if (!panel.classList.contains("hidden")) {
+      App.activateSettingsTab?.(tab);
+      return;
+    }
     App.state.settingsPreviousFocus = document.activeElement;
     const backdrop = document.getElementById("settingsBackdrop");
     backdrop?.classList.remove("hidden");
@@ -309,7 +316,9 @@
     document.body.classList.add("settings-open");
     App.els.settingsBtn?.classList.add("active");
     App.els.settingsBtn?.setAttribute("aria-expanded", "true");
-    [document.querySelector(".topbar-primary"), document.getElementById("mainToolbar"), App.els.mainWorkspace, document.getElementById("pwaInstallBtn")].filter(Boolean).forEach(node => { node.inert = true; });
+    settingsBackground = [...document.querySelectorAll("body > .app, #commentComposer, #commentMargin, #cropQuickActions")]
+      .map(node => [node, node.inert]);
+    settingsBackground.forEach(([node]) => { node.inert = true; });
     App.activateSettingsTab?.(tab);
     App.syncSettingsPanel?.();
     App.refreshSettingsAppInfo?.();
@@ -326,7 +335,8 @@
     document.body.classList.remove("settings-open");
     App.els.settingsBtn?.classList.remove("active");
     App.els.settingsBtn?.setAttribute("aria-expanded", "false");
-    [document.querySelector(".topbar-primary"), document.getElementById("mainToolbar"), App.els.mainWorkspace, document.getElementById("pwaInstallBtn")].filter(Boolean).forEach(node => { node.inert = false; });
+    settingsBackground.forEach(([node, wasInert]) => { node.inert = wasInert; });
+    settingsBackground = [];
     App.state.settingsPreviousFocus?.focus?.();
   };
 
@@ -397,7 +407,7 @@
     document.querySelectorAll("[data-setting-key]").forEach(control => control.addEventListener(control.type === "range" ? "input" : "change", () => App.updateSettingFromControl(control)));
     document.addEventListener("keydown", event => {
       const panel = App.els.settingsPanel;
-      if (!panel || panel.classList.contains("hidden")) return;
+      if (!panel || panel.inert || panel.classList.contains("hidden")) return;
       if (event.key === "Escape") { event.preventDefault(); App.closeSettingsPanel?.(); return; }
       if (event.key !== "Tab") return;
       const focusable = App.getSettingsFocusable?.() || [];

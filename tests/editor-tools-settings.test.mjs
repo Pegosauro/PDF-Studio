@@ -89,3 +89,47 @@ test("toolbar customization supports visibility while protecting Select", async 
   assert.match(source, /toolbar-hidden-tool/);
   assert.match(source, /renderToolbarSettingsGuide/);
 });
+
+test("settings and filtered editor occupy separate layers", async () => {
+  const html = await read("public/editor/index.html");
+  const css = await read("public/editor/style.css");
+  assert.match(html, /<\/main>\s*<\/div>\s*<div class="settings-backdrop hidden"/);
+  assert.match(css, /body\.settings-open > \.app\s*\{[^}]*filter:\s*blur\(1\.5px\);[^}]*will-change:\s*filter/);
+  const backdrop = css.match(/\.settings-backdrop\s*\{[^}]+\}/)[0];
+  assert.doesNotMatch(backdrop, /backdrop-filter/);
+});
+
+test("opening and closing settings releases the editor layer and restores its previous accessibility state", async () => {
+  let focused;
+  const node = (...classes) => {
+    const set = new Set(classes);
+    return {
+      inert: false,
+      classList: { add: x => set.add(x), remove: x => set.delete(x), contains: x => set.has(x) },
+      setAttribute() {},
+      focus() { focused = this; }
+    };
+  };
+  const backdrop = node("hidden"), settings = node("hidden"), body = node(),
+    opener = node(), appRoot = node(), alreadyInert = node();
+  alreadyInert.inert = true;
+  const App = { state: {}, els: { settingsPanel: settings, settingsBtn: opener } };
+  const document = { body, activeElement: opener, getElementById: () => backdrop, querySelectorAll: () => [appRoot, alreadyInert] };
+  vm.runInNewContext(await read("public/editor/js/ui/11_settings_panel.js"), {
+    window: { PDFStudio: App }, document, requestAnimationFrame: callback => callback()
+  });
+  App.activateSettingsTab = () => {};
+  App.syncSettingsPanel = () => {};
+  App.openSettingsPanel();
+  assert.equal(appRoot.inert, true);
+  assert.equal(body.classList.contains("settings-open"), true);
+  assert.equal(settings.classList.contains("hidden"), false);
+  assert.equal(focused, settings);
+  App.openSettingsPanel("tools"); // Reopening must not overwrite the saved inert flags.
+  App.closeSettingsPanel();
+  assert.equal(body.classList.contains("settings-open"), false);
+  assert.equal(backdrop.classList.contains("hidden"), true);
+  assert.equal(appRoot.inert, false);
+  assert.equal(alreadyInert.inert, true);
+  assert.equal(focused, opener);
+});

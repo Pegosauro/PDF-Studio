@@ -6512,22 +6512,22 @@ body.window-controls-overlay-visible .topbar {
 .settings-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 118;
+  z-index: 16000;
   background: rgba(30, 33, 37, 0.48);
-  backdrop-filter: blur(1.5px);
 }
 
 .settings-panel {
   position: fixed;
   top: 50%;
   left: 50%;
-  z-index: 120;
+  z-index: 16001;
   width: min(1096px, calc(100vw - 48px));
   height: min(724px, calc(100vh - 48px));
   max-height: none;
   display: grid;
   grid-template-rows: 72px minmax(0, 1fr) 64px;
   overflow: hidden;
+  isolation: isolate;
   transform: translate(-50%, -50%);
   border: 1px solid color-mix(in srgb, var(--line) 82%, white 18%);
   border-radius: 18px;
@@ -7647,6 +7647,20 @@ body.reduce-effects *::after {
 body.settings-open {
   overflow: hidden;
 }
+
+/* Keep the editor on a separate filtered layer while the dialog scrolls.
+   Filtering the editor itself avoids sampling the backdrop at every repaint
+   of the settings panel. The layer is released as soon as the panel closes. */
+body.settings-open > .app {
+  filter: blur(1.5px);
+  will-change: filter;
+}
+
+body.settings-open > :is(#commentComposer, #commentMargin, #commentLeaders, #cropQuickActions) {
+  filter: blur(1.5px);
+  pointer-events: none;
+}
+
 
 html[data-theme="dark"] .topbar-primary .brand {
   border-color: var(--line);

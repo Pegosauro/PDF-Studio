@@ -161,215 +161,6 @@
           </svg>
         </button>
 
-      <div class="settings-backdrop hidden" id="settingsBackdrop" aria-hidden="true"></div>
-      <div class="settings-panel hidden" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
-        <div class="settings-head">
-          <div>
-            <div class="settings-title" id="settingsTitle">Impostazioni</div>
-            <div class="settings-subtitle">Personalizza PDF Studio. Le modifiche vengono salvate automaticamente.</div>
-          </div>
-          <button class="icon-action-btn settings-close-btn" id="settingsCloseBtn" type="button" title="Chiudi impostazioni" aria-label="Chiudi impostazioni">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
-          </button>
-        </div>
-
-        <div class="settings-layout">
-          <nav class="settings-nav" aria-label="Categorie impostazioni">
-            <span class="settings-nav-label">Categorie</span>
-            <button class="settings-nav-item active" type="button" data-settings-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M9 18h6"/></svg><span>Generali</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="editing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.7-1.1L19 8.6a2.1 2.1 0 0 0-3-3L5.7 15.9 4 20Z"/><path d="m14.7 6.9 2.4 2.4"/></svg><span>Modifica</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3-3 3 3-3 3"/><path d="m16.8 8.2-8.6 8.6"/><path d="m7.4 15.6-3.9 3.9 1 1 3.9-3.9"/><circle cx="8" cy="8" r="3"/></svg><span>Strumenti</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4Z M8 9h8 M8 12h5"/></svg><span>Commenti</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4M3 5v4M19 3h-4M21 5v4M5 21h4M3 19v-4M19 21h-4M21 19v-4"/><path d="m9 8 8 4-4 2-2 4-2-10Z"/></svg><span>Selezione</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.3-5 9.2-5 9.2 5 9.2 5-3.3 5-9.2 5-9.2-5-9.2-5Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Visualizzazione</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="performance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19a9 9 0 1 1 14 0"/><path d="m12 13 4-4M8 19h8"/></svg><span>Prestazioni</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 12 3l8 3.5v5.2c0 4.1-3.1 7.4-8 9.3-4.9-1.9-8-5.2-8-9.3V6.5Z"/><path d="m9 12 2 2 4-4"/></svg><span>Salvataggio e sicurezza</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2M12 9h2M17 9h.1M7 13h.1M10 13h7M7 16h10"/></svg><span>Scorciatoie</span></button>
-            <button class="settings-nav-item" type="button" data-settings-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Informazioni app</span></button>
-            <div class="settings-nav-spacer"></div>
-            <div class="settings-nav-storage" aria-live="polite">
-              <strong>Spazio locale</strong>
-              <span class="settings-storage-track"><i id="settingsStorageBar"></i></span>
-              <small id="settingsNavStorage">Calcolo…</small>
-            </div>
-          </nav>
-
-          <div class="settings-body">
-          <section class="settings-section settings-tab-panel" data-settings-panel="general">
-            <div class="settings-section-head"><div><h3>Generali</h3><p>Aspetto dell’app e comportamento all’avvio.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Aspetto dell’app</h4><p>Le modifiche vengono applicate immediatamente.</p></div>
-              <div class="settings-rows">
-                <div class="settings-row"><span><strong>Tema</strong><small>Segui il sistema oppure scegli un aspetto fisso.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Tema"><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="system" /><span>Sistema</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="light" /><span>Chiaro</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="dark" /><span>Scuro</span></label></div></div>
-                <div class="settings-row"><span><strong>Dimensione interfaccia</strong><small>Regola testi, pannelli e densità generale.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione interfaccia"><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="comfortable" /><span>Normale</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="large" /><span>Grande</span></label></div></div>
-                <div class="settings-row"><span><strong>Toolbar e icone</strong><small>Modifica soltanto l’area degli strumenti.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione toolbar e icone"><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="normal" /><span>Normale</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="large" /><span>Grande</span></label></div></div>
-                <label class="settings-row settings-toggle-row"><span><strong>Riduci animazioni</strong><small>Limita transizioni e movimenti non essenziali.</small></span><input class="settings-switch" type="checkbox" data-setting-key="reduceEffects" /></label>
-                <label class="settings-row settings-toggle-row"><span><strong>Contrasto aumentato</strong><small>Rende più marcati testi, bordi e stati attivi.</small></span><input class="settings-switch" type="checkbox" data-setting-key="increasedContrast" /></label>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Comportamento all’avvio</h4></div>
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Zoom iniziale</strong><small>Valore applicato quando viene aperto un documento.</small></span><select data-setting-key="initialZoom"><option value="fit">Adatta alla finestra</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></label>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="editing">
-            <div class="settings-section-head"><div><h3>Modifica</h3><p>Precisione dei gesti e comportamento degli strumenti.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Interazione e precisione</h4></div>
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Velocità zoom rotella</strong><small>Incremento dello zoom con Ctrl + rotella.</small></span><div class="settings-range-row"><input type="range" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><input type="number" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><em>%</em></div></label>
-                <label class="settings-row"><span><strong>Sensibilità trascinamento</strong><small>Distanza necessaria prima di iniziare uno spostamento.</small></span><div class="settings-range-row"><input type="range" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><input type="number" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><em>px</em></div></label>
-                <label class="settings-row"><span><strong>Scatto rotazione</strong><small>Incremento usato dalle maniglie di rotazione.</small></span><select data-setting-key="rotationSnapStep"><option value="5">5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
-                <label class="settings-row settings-toggle-row"><span><strong>Guide intelligenti</strong><small>Abilita l’allineamento con Alt e il blocco con doppio Shift.</small></span><input class="settings-switch" type="checkbox" data-setting-key="smartGuidesEnabled" /></label>
-              </div>
-            </div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="tools">
-            <div class="settings-section-head"><div><h3>Strumenti</h3><p>Comportamento, valori predefiniti e pulsanti disponibili nell’editor.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Comportamento degli strumenti</h4></div>
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Strumento iniziale</strong><small>Strumento attivo dopo l’apertura dell’app.</small></span><select data-setting-key="startupTool"><option value="select">Seleziona</option><option value="pdf-object">Oggetti PDF</option><option value="text">Testo</option><option value="highlight">Evidenzia</option><option value="comment">Commento</option></select></label>
-                <label class="settings-row settings-toggle-row"><span><strong>Mantieni attivo lo strumento</strong><small>Continua a inserire elementi dello stesso tipo dopo il primo.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepToolActive" /></label>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Strumento Testo</h4><p>Il font base viene usato all’apertura di ogni nuovo PDF, immagine o documento vuoto.</p></div>
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Font base</strong><small>Non modifica i documenti già aperti.</small></span><select id="baseTextFontSetting" data-setting-key="baseTextFont"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times Roman</option><option value="Courier">Courier</option></select></label>
-                <div class="settings-row settings-readonly-row"><span><strong>Font per i prossimi testi</strong><small>Nel documento corrente cambia automaticamente quando modifichi il font dalle Proprietà.</small></span><output id="currentDocumentTextFont">Helvetica</output></div>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head settings-card-head-actions"><div><h4>Pulsanti dell’editor</h4><p>Mostra o nascondi gli strumenti e consulta rapidamente il loro utilizzo.</p></div><div class="settings-card-head-buttons"><button class="btn small" id="toolbarCustomizeFromSettingsBtn" type="button">Modifica ordine</button><button class="btn small" id="toolbarResetFromSettingsBtn" type="button">Ripristina</button></div></div>
-              <div class="settings-tool-guide" id="toolbarToolsSettingsList" aria-label="Pulsanti strumenti disponibili"></div>
-            </div>
-            <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><strong>Modifica ordine</strong> chiude le Impostazioni e attiva il trascinamento della toolbar. Il pulsante Seleziona resta sempre disponibile.</span></div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="comments">
-            <div class="settings-section-head"><div><h3>Commenti</h3><p>Preferenze per tutti i documenti su questo dispositivo.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Nome autore</strong><small>Usato per i nuovi commenti. I nomi già presenti nel PDF restano invariati.</small></span>
-                  <input type="text" data-setting-key="commentAuthor" maxlength="120" placeholder="Autore" autocomplete="name" />
-                </label>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Visualizzazione</h4><p>Su schermi stretti le note si aprono sul foglio.</p></div>
-              <div class="comment-choices" role="radiogroup" aria-label="Visualizzazione commenti">
-                <label><input type="radio" name="commentMode" data-setting-key="commentMode" value="float" />
-                  <svg viewBox="0 0 200 98" aria-hidden="true"><rect x="28" y="9" width="144" height="80" rx="4"/><path d="M40 26h80M40 36h48M40 46h72M40 56h55M40 66h97"/><circle cx="78" cy="50" r="7"/><rect x="90" y="30" width="86" height="40" rx="7"/><path d="M101 42h27M101 52h63M101 59h46"/></svg>
-                  <strong>A · Flottanti</strong><small>Passa sul numero per leggere e fai clic per scrivere.</small></label>
-                <label><input type="radio" name="commentMode" data-setting-key="commentMode" value="margin" />
-                  <svg viewBox="0 0 200 98" aria-hidden="true"><rect x="19" y="9" width="94" height="80" rx="4"/><path d="M30 26h63M30 36h48M30 46h72M30 56h55M30 66h63M59 33h70M84 67h45"/><circle cx="59" cy="33" r="7"/><circle cx="84" cy="67" r="7"/><rect x="125" y="18" width="65" height="26" rx="5"/><rect x="125" y="53" width="65" height="26" rx="5"/><path d="M134 27h36M134 34h47M134 62h36M134 69h47"/></svg>
-                  <strong>C · A margine</strong><small>Leggi le note a destra, collegate ai punti sul foglio.</small></label>
-              </div>
-            </div>
-          </section>
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="selection">
-            <div class="settings-section-head"><div><h3>Selezione</h3><p>Colori, contorni e maniglie degli elementi selezionati.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Contorno e maniglie</h4></div>
-              <div class="settings-rows">
-                <label class="settings-row"><span><strong>Colore selezione</strong></span><input type="color" data-setting-key="selectionColor" /></label>
-                <label class="settings-row"><span><strong>Spessore contorno</strong></span><select data-setting-key="selectionOutlineWidth"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label>
-                <label class="settings-row"><span><strong>Colore maniglie</strong></span><input type="color" data-setting-key="handleColor" /></label>
-                <label class="settings-row"><span><strong>Dimensione maniglie</strong></span><div class="settings-range-row"><input type="range" data-setting-key="handleSize" min="6" max="22" step="1" /><input type="number" data-setting-key="handleSize" min="6" max="22" step="1" /><em>px</em></div></label>
-              </div>
-            </div>
-            <div class="settings-card"><div class="settings-card-head"><h4>Anteprima</h4></div><div class="settings-selection-preview" aria-hidden="true"><span><i></i><i></i><i></i><i></i></span></div></div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="view">
-            <div class="settings-section-head"><div><h3>Visualizzazione</h3><p>Anteprime, pagina attiva e organizzazione dell’area di lavoro.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Anteprime pagine</h4></div>
-              <div class="settings-rows">
-                <div class="settings-row"><span><strong>Dimensione anteprime</strong></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione anteprime"><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="small" /><span>Piccole</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="normal" /><span>Normali</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="large" /><span>Grandi</span></label></div></div>
-                <label class="settings-row settings-toggle-row"><span><strong>Mantieni visibile la pagina attiva</strong><small>Scorre automaticamente le anteprime quando cambi pagina.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepActiveThumbVisible" /></label>
-                <label class="settings-row settings-toggle-row"><span><strong>Evidenzia pagina attiva</strong><small>Mostra bordo e alone nella miniatura corrente.</small></span><input class="settings-switch" type="checkbox" data-setting-key="highlightActivePage" /></label>
-                <label class="settings-row"><span><strong>Colore pagina attiva</strong></span><input type="color" data-setting-key="activePageColor" /></label>
-              </div>
-            </div>
-            <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>La qualità della pagina e delle anteprime viene gestita nella sezione <strong>Prestazioni</strong>, evitando regolazioni duplicate.</span></div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="performance">
-            <div class="settings-section-head"><div><h3>Prestazioni</h3><p>Un profilo semplice coordina rendering, anteprime e memoria.</p></div><span class="settings-custom-badge hidden" id="performanceCustomBadge">Personalizzato</span></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Profilo prestazioni</h4><p>Puoi rifinire i singoli valori nelle opzioni avanzate.</p></div>
-              <div class="settings-profile-grid" role="radiogroup" aria-label="Profilo prestazioni">
-                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="auto" /><span class="settings-profile-radio"></span><strong>Automatico <em>Consigliato</em></strong><small>Adatta la qualità al documento e al dispositivo.</small></label>
-                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="light" /><span class="settings-profile-radio"></span><strong>Risparmio memoria</strong><small>Riduce cache e risoluzione per PDF molto grandi.</small></label>
-                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="balanced" /><span class="settings-profile-radio"></span><strong>Bilanciato</strong><small>Qualità stabile con un consumo moderato.</small></label>
-                <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="quality" /><span class="settings-profile-radio"></span><strong>Massima qualità</strong><small>Rendering più nitido con maggiore uso di risorse.</small></label>
-              </div>
-            </div>
-            <details class="settings-advanced" id="performanceAdvanced">
-              <summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
-              <div class="settings-advanced-body settings-rows">
-                <label class="settings-row"><span><strong>Qualità pagina principale</strong></span><select data-setting-key="mainRenderQuality"><option value="normal">Normale</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
-                <label class="settings-row"><span><strong>Qualità anteprime</strong></span><select data-setting-key="thumbnailQuality"><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
-                <label class="settings-row"><span><strong>Uso della cache</strong><small>Influenza la quantità di anteprime mantenute pronte.</small></span><select data-setting-key="cachePolicy"><option value="auto">Gestito dal profilo</option><option value="low">Ridotto</option><option value="balanced">Bilanciato</option><option value="high">Esteso</option></select></label>
-                <div class="settings-row"><span><strong>Cache di rendering</strong><small id="renderCacheStatus">Pronta</small></span><button class="btn small" id="clearRenderCacheBtn" type="button">Svuota cache</button></div>
-              </div>
-            </details>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="save">
-            <div class="settings-section-head"><div><h3>Salvataggio e sicurezza</h3><p>Backup locali creati soltanto dopo modifiche effettive.</p></div></div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Conferme di eliminazione</h4><p>Proteggi le operazioni che possono rimuovere contenuti.</p></div>
-              <div class="settings-rows">
-                <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione oggetti</strong><small>Evita rimozioni involontarie dall’area di lavoro.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeleteObjects" /></label>
-                <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione pagine</strong><small>Mostra un avviso prima di eliminare una o più pagine.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeletePages" /></label>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head"><h4>Backup automatico</h4><p>Non viene salvata alcuna copia dei documenti aperti e mai modificati.</p></div>
-              <div class="settings-rows">
-                <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non esportate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
-                <label class="settings-row"><span><strong>Frequenza</strong><small>Attesa dall’ultima modifica prima del salvataggio.</small></span><select data-setting-key="backupDelay"><option value="15000">Dopo 15 secondi</option><option value="30000">Dopo 30 secondi</option><option value="60000">Dopo 1 minuto</option><option value="120000">Dopo 2 minuti</option></select></label>
-                <label class="settings-row"><span><strong>Sessioni conservate</strong><small>Limite complessivo dei documenti recuperabili.</small></span><select data-setting-key="backupMaxSessions"><option value="3">3 sessioni</option><option value="5">5 sessioni</option><option value="10">10 sessioni</option><option value="20">20 sessioni</option></select></label>
-              </div>
-            </div>
-            <div class="settings-card">
-              <div class="settings-card-head settings-card-head-actions"><div><h4>Documenti recuperabili</h4><p id="settingsBackupUsage">Calcolo spazio occupato…</p></div><button class="btn small" id="refreshBackupsBtn" type="button">Aggiorna</button></div>
-              <div class="settings-backup-list" id="settingsBackupList" aria-live="polite"><div class="settings-empty">Caricamento backup…</div></div>
-              <div class="settings-danger-row"><button class="btn small danger" id="clearAllBackupsBtn" type="button">Elimina tutti i backup</button></div>
-            </div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="shortcuts">
-            <div class="settings-section-head"><div><h3>Scorciatoie</h3><p>Cerca un comando e assegna una combinazione personalizzata.</p></div></div>
-            <label class="settings-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">Cerca scorciatoia</span><input id="shortcutSearchInput" type="search" placeholder="Cerca un comando…" autocomplete="off" /></label>
-            <div class="settings-card"><div class="settings-card-head"><h4>Comandi</h4><p>Seleziona la combinazione e premi i nuovi tasti. I conflitti vengono segnalati.</p></div><div class="settings-shortcut-list" id="shortcutList"></div></div>
-            <div class="settings-action-row"><button class="btn small" id="resetShortcutsBtn" type="button">Ripristina scorciatoie</button><span id="shortcutStatus" class="settings-inline-status" role="status"></span></div>
-          </section>
-
-          <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
-            <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
-            <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.31.0</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
-            <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" role="status">Controlla gli aggiornamenti o ricarica l’app mantenendo aperti i documenti.</p></div><div class="settings-card-actions settings-update-actions"><button class="btn small" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button><button class="btn small primary" id="reloadAppBtn" type="button" aria-describedby="forceUpdateStatus">Ricarica app</button><button class="btn small hidden" id="resumeReloadDraftBtn" type="button">Riprendi bozza</button></div></div>
-            <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
-            <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
-          </section>
-
-          </div>
-        </div>
-
-        <div class="settings-footer">
-          <div class="settings-autosave"><i></i><span id="settingsSaveNote">Impostazioni salvate automaticamente su questo dispositivo.</span></div>
-          <div class="settings-footer-actions"><button class="btn small" id="settingsResetCategoryBtn" type="button">Ripristina categoria</button><button class="btn small danger" id="settingsResetBtn" type="button">Ripristina tutto</button></div>
-        </div>
-      </div>
-
       <div class="toolbar" id="mainToolbar" data-toolbar-root>
         <div class="tool-group tool-group-file" aria-label="File" data-toolbar-section="file">
           <span class="tool-group-label">File</span>
@@ -1130,6 +921,214 @@
         </div>
       </aside>
     </main>
+  </div>
+  <div class="settings-backdrop hidden" id="settingsBackdrop" aria-hidden="true"></div>
+  <div class="settings-panel hidden" id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" tabindex="-1">
+    <div class="settings-head">
+      <div>
+        <div class="settings-title" id="settingsTitle">Impostazioni</div>
+        <div class="settings-subtitle">Personalizza PDF Studio. Le modifiche vengono salvate automaticamente.</div>
+      </div>
+      <button class="icon-action-btn settings-close-btn" id="settingsCloseBtn" type="button" title="Chiudi impostazioni" aria-label="Chiudi impostazioni">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="settings-layout">
+      <nav class="settings-nav" aria-label="Categorie impostazioni">
+        <span class="settings-nav-label">Categorie</span>
+        <button class="settings-nav-item active" type="button" data-settings-tab="general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M9 18h6"/></svg><span>Generali</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="editing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.7-1.1L19 8.6a2.1 2.1 0 0 0-3-3L5.7 15.9 4 20Z"/><path d="m14.7 6.9 2.4 2.4"/></svg><span>Modifica</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6.5 3-3 3 3-3 3"/><path d="m16.8 8.2-8.6 8.6"/><path d="m7.4 15.6-3.9 3.9 1 1 3.9-3.9"/><circle cx="8" cy="8" r="3"/></svg><span>Strumenti</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="comments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4Z M8 9h8 M8 12h5"/></svg><span>Commenti</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="selection"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h4M3 5v4M19 3h-4M21 5v4M5 21h4M3 19v-4M19 21h-4M21 19v-4"/><path d="m9 8 8 4-4 2-2 4-2-10Z"/></svg><span>Selezione</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.3-5 9.2-5 9.2 5 9.2 5-3.3 5-9.2 5-9.2-5-9.2-5Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Visualizzazione</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="performance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19a9 9 0 1 1 14 0"/><path d="m12 13 4-4M8 19h8"/></svg><span>Prestazioni</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="save"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 12 3l8 3.5v5.2c0 4.1-3.1 7.4-8 9.3-4.9-1.9-8-5.2-8-9.3V6.5Z"/><path d="m9 12 2 2 4-4"/></svg><span>Salvataggio e sicurezza</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h2M12 9h2M17 9h.1M7 13h.1M10 13h7M7 16h10"/></svg><span>Scorciatoie</span></button>
+        <button class="settings-nav-item" type="button" data-settings-tab="about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Informazioni app</span></button>
+        <div class="settings-nav-spacer"></div>
+        <div class="settings-nav-storage" aria-live="polite">
+          <strong>Spazio locale</strong>
+          <span class="settings-storage-track"><i id="settingsStorageBar"></i></span>
+          <small id="settingsNavStorage">Calcolo…</small>
+        </div>
+      </nav>
+
+      <div class="settings-body">
+      <section class="settings-section settings-tab-panel" data-settings-panel="general">
+        <div class="settings-section-head"><div><h3>Generali</h3><p>Aspetto dell’app e comportamento all’avvio.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Aspetto dell’app</h4><p>Le modifiche vengono applicate immediatamente.</p></div>
+          <div class="settings-rows">
+            <div class="settings-row"><span><strong>Tema</strong><small>Segui il sistema oppure scegli un aspetto fisso.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Tema"><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="system" /><span>Sistema</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="light" /><span>Chiaro</span></label><label><input type="radio" name="settingsTheme" data-setting-key="theme" value="dark" /><span>Scuro</span></label></div></div>
+            <div class="settings-row"><span><strong>Dimensione interfaccia</strong><small>Regola testi, pannelli e densità generale.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione interfaccia"><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="comfortable" /><span>Normale</span></label><label><input type="radio" name="settingsUiScale" data-setting-key="uiScale" value="large" /><span>Grande</span></label></div></div>
+            <div class="settings-row"><span><strong>Toolbar e icone</strong><small>Modifica soltanto l’area degli strumenti.</small></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione toolbar e icone"><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="compact" /><span>Compatta</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="normal" /><span>Normale</span></label><label><input type="radio" name="settingsToolbarSize" data-setting-key="toolbarSize" value="large" /><span>Grande</span></label></div></div>
+            <label class="settings-row settings-toggle-row"><span><strong>Riduci animazioni</strong><small>Limita transizioni e movimenti non essenziali.</small></span><input class="settings-switch" type="checkbox" data-setting-key="reduceEffects" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Contrasto aumentato</strong><small>Rende più marcati testi, bordi e stati attivi.</small></span><input class="settings-switch" type="checkbox" data-setting-key="increasedContrast" /></label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Comportamento all’avvio</h4></div>
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Zoom iniziale</strong><small>Valore applicato quando viene aperto un documento.</small></span><select data-setting-key="initialZoom"><option value="fit">Adatta alla finestra</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="editing">
+        <div class="settings-section-head"><div><h3>Modifica</h3><p>Precisione dei gesti e comportamento degli strumenti.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Interazione e precisione</h4></div>
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Velocità zoom rotella</strong><small>Incremento dello zoom con Ctrl + rotella.</small></span><div class="settings-range-row"><input type="range" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><input type="number" data-setting-key="wheelZoomSpeed" min="25" max="200" step="5" /><em>%</em></div></label>
+            <label class="settings-row"><span><strong>Sensibilità trascinamento</strong><small>Distanza necessaria prima di iniziare uno spostamento.</small></span><div class="settings-range-row"><input type="range" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><input type="number" data-setting-key="dragSensitivity" min="1" max="12" step="1" /><em>px</em></div></label>
+            <label class="settings-row"><span><strong>Scatto rotazione</strong><small>Incremento usato dalle maniglie di rotazione.</small></span><select data-setting-key="rotationSnapStep"><option value="5">5°</option><option value="10">10°</option><option value="15">15°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option></select></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Guide intelligenti</strong><small>Abilita l’allineamento con Alt e il blocco con doppio Shift.</small></span><input class="settings-switch" type="checkbox" data-setting-key="smartGuidesEnabled" /></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="tools">
+        <div class="settings-section-head"><div><h3>Strumenti</h3><p>Comportamento, valori predefiniti e pulsanti disponibili nell’editor.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Comportamento degli strumenti</h4></div>
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Strumento iniziale</strong><small>Strumento attivo dopo l’apertura dell’app.</small></span><select data-setting-key="startupTool"><option value="select">Seleziona</option><option value="pdf-object">Oggetti PDF</option><option value="text">Testo</option><option value="highlight">Evidenzia</option><option value="comment">Commento</option></select></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Mantieni attivo lo strumento</strong><small>Continua a inserire elementi dello stesso tipo dopo il primo.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepToolActive" /></label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Strumento Testo</h4><p>Il font base viene usato all’apertura di ogni nuovo PDF, immagine o documento vuoto.</p></div>
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Font base</strong><small>Non modifica i documenti già aperti.</small></span><select id="baseTextFontSetting" data-setting-key="baseTextFont"><option value="Helvetica">Helvetica</option><option value="TimesRoman">Times Roman</option><option value="Courier">Courier</option></select></label>
+            <div class="settings-row settings-readonly-row"><span><strong>Font per i prossimi testi</strong><small>Nel documento corrente cambia automaticamente quando modifichi il font dalle Proprietà.</small></span><output id="currentDocumentTextFont">Helvetica</output></div>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head settings-card-head-actions"><div><h4>Pulsanti dell’editor</h4><p>Mostra o nascondi gli strumenti e consulta rapidamente il loro utilizzo.</p></div><div class="settings-card-head-buttons"><button class="btn small" id="toolbarCustomizeFromSettingsBtn" type="button">Modifica ordine</button><button class="btn small" id="toolbarResetFromSettingsBtn" type="button">Ripristina</button></div></div>
+          <div class="settings-tool-guide" id="toolbarToolsSettingsList" aria-label="Pulsanti strumenti disponibili"></div>
+        </div>
+        <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><strong>Modifica ordine</strong> chiude le Impostazioni e attiva il trascinamento della toolbar. Il pulsante Seleziona resta sempre disponibile.</span></div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="comments">
+        <div class="settings-section-head"><div><h3>Commenti</h3><p>Preferenze per tutti i documenti su questo dispositivo.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Nome autore</strong><small>Usato per i nuovi commenti. I nomi già presenti nel PDF restano invariati.</small></span>
+              <input type="text" data-setting-key="commentAuthor" maxlength="120" placeholder="Autore" autocomplete="name" />
+            </label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Visualizzazione</h4><p>Su schermi stretti le note si aprono sul foglio.</p></div>
+          <div class="comment-choices" role="radiogroup" aria-label="Visualizzazione commenti">
+            <label><input type="radio" name="commentMode" data-setting-key="commentMode" value="float" />
+              <svg viewBox="0 0 200 98" aria-hidden="true"><rect x="28" y="9" width="144" height="80" rx="4"/><path d="M40 26h80M40 36h48M40 46h72M40 56h55M40 66h97"/><circle cx="78" cy="50" r="7"/><rect x="90" y="30" width="86" height="40" rx="7"/><path d="M101 42h27M101 52h63M101 59h46"/></svg>
+              <strong>A · Flottanti</strong><small>Passa sul numero per leggere e fai clic per scrivere.</small></label>
+            <label><input type="radio" name="commentMode" data-setting-key="commentMode" value="margin" />
+              <svg viewBox="0 0 200 98" aria-hidden="true"><rect x="19" y="9" width="94" height="80" rx="4"/><path d="M30 26h63M30 36h48M30 46h72M30 56h55M30 66h63M59 33h70M84 67h45"/><circle cx="59" cy="33" r="7"/><circle cx="84" cy="67" r="7"/><rect x="125" y="18" width="65" height="26" rx="5"/><rect x="125" y="53" width="65" height="26" rx="5"/><path d="M134 27h36M134 34h47M134 62h36M134 69h47"/></svg>
+              <strong>C · A margine</strong><small>Leggi le note a destra, collegate ai punti sul foglio.</small></label>
+          </div>
+        </div>
+      </section>
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="selection">
+        <div class="settings-section-head"><div><h3>Selezione</h3><p>Colori, contorni e maniglie degli elementi selezionati.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Contorno e maniglie</h4></div>
+          <div class="settings-rows">
+            <label class="settings-row"><span><strong>Colore selezione</strong></span><input type="color" data-setting-key="selectionColor" /></label>
+            <label class="settings-row"><span><strong>Spessore contorno</strong></span><select data-setting-key="selectionOutlineWidth"><option value="1">1 px</option><option value="1.5">1.5 px</option><option value="2">2 px</option><option value="3">3 px</option><option value="4">4 px</option></select></label>
+            <label class="settings-row"><span><strong>Colore maniglie</strong></span><input type="color" data-setting-key="handleColor" /></label>
+            <label class="settings-row"><span><strong>Dimensione maniglie</strong></span><div class="settings-range-row"><input type="range" data-setting-key="handleSize" min="6" max="22" step="1" /><input type="number" data-setting-key="handleSize" min="6" max="22" step="1" /><em>px</em></div></label>
+          </div>
+        </div>
+        <div class="settings-card"><div class="settings-card-head"><h4>Anteprima</h4></div><div class="settings-selection-preview" aria-hidden="true"><span><i></i><i></i><i></i><i></i></span></div></div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="view">
+        <div class="settings-section-head"><div><h3>Visualizzazione</h3><p>Anteprime, pagina attiva e organizzazione dell’area di lavoro.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Anteprime pagine</h4></div>
+          <div class="settings-rows">
+            <div class="settings-row"><span><strong>Dimensione anteprime</strong></span><div class="settings-segmented" role="radiogroup" aria-label="Dimensione anteprime"><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="small" /><span>Piccole</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="normal" /><span>Normali</span></label><label><input type="radio" name="settingsThumbSize" data-setting-key="sidebarThumbnailSize" value="large" /><span>Grandi</span></label></div></div>
+            <label class="settings-row settings-toggle-row"><span><strong>Mantieni visibile la pagina attiva</strong><small>Scorre automaticamente le anteprime quando cambi pagina.</small></span><input class="settings-switch" type="checkbox" data-setting-key="keepActiveThumbVisible" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Evidenzia pagina attiva</strong><small>Mostra bordo e alone nella miniatura corrente.</small></span><input class="settings-switch" type="checkbox" data-setting-key="highlightActivePage" /></label>
+            <label class="settings-row"><span><strong>Colore pagina attiva</strong></span><input type="color" data-setting-key="activePageColor" /></label>
+          </div>
+        </div>
+        <div class="settings-info-note"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>La qualità della pagina e delle anteprime viene gestita nella sezione <strong>Prestazioni</strong>, evitando regolazioni duplicate.</span></div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="performance">
+        <div class="settings-section-head"><div><h3>Prestazioni</h3><p>Un profilo semplice coordina rendering, anteprime e memoria.</p></div><span class="settings-custom-badge hidden" id="performanceCustomBadge">Personalizzato</span></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Profilo prestazioni</h4><p>Puoi rifinire i singoli valori nelle opzioni avanzate.</p></div>
+          <div class="settings-profile-grid" role="radiogroup" aria-label="Profilo prestazioni">
+            <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="auto" /><span class="settings-profile-radio"></span><strong>Automatico <em>Consigliato</em></strong><small>Adatta la qualità al documento e al dispositivo.</small></label>
+            <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="light" /><span class="settings-profile-radio"></span><strong>Risparmio memoria</strong><small>Riduce cache e risoluzione per PDF molto grandi.</small></label>
+            <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="balanced" /><span class="settings-profile-radio"></span><strong>Bilanciato</strong><small>Qualità stabile con un consumo moderato.</small></label>
+            <label class="settings-profile-card"><input type="radio" name="settingsPerformance" data-setting-key="performanceMode" value="quality" /><span class="settings-profile-radio"></span><strong>Massima qualità</strong><small>Rendering più nitido con maggiore uso di risorse.</small></label>
+          </div>
+        </div>
+        <details class="settings-advanced" id="performanceAdvanced">
+          <summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+          <div class="settings-advanced-body settings-rows">
+            <label class="settings-row"><span><strong>Qualità pagina principale</strong></span><select data-setting-key="mainRenderQuality"><option value="normal">Normale</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
+            <label class="settings-row"><span><strong>Qualità anteprime</strong></span><select data-setting-key="thumbnailQuality"><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option><option value="max">Massima</option></select></label>
+            <label class="settings-row"><span><strong>Uso della cache</strong><small>Influenza la quantità di anteprime mantenute pronte.</small></span><select data-setting-key="cachePolicy"><option value="auto">Gestito dal profilo</option><option value="low">Ridotto</option><option value="balanced">Bilanciato</option><option value="high">Esteso</option></select></label>
+            <div class="settings-row"><span><strong>Cache di rendering</strong><small id="renderCacheStatus">Pronta</small></span><button class="btn small" id="clearRenderCacheBtn" type="button">Svuota cache</button></div>
+          </div>
+        </details>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="save">
+        <div class="settings-section-head"><div><h3>Salvataggio e sicurezza</h3><p>Backup locali creati soltanto dopo modifiche effettive.</p></div></div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Conferme di eliminazione</h4><p>Proteggi le operazioni che possono rimuovere contenuti.</p></div>
+          <div class="settings-rows">
+            <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione oggetti</strong><small>Evita rimozioni involontarie dall’area di lavoro.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeleteObjects" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Conferma eliminazione pagine</strong><small>Mostra un avviso prima di eliminare una o più pagine.</small></span><input class="settings-switch" type="checkbox" data-setting-key="confirmDeletePages" /></label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head"><h4>Backup automatico</h4><p>Non viene salvata alcuna copia dei documenti aperti e mai modificati.</p></div>
+          <div class="settings-rows">
+            <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non esportate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
+            <label class="settings-row"><span><strong>Frequenza</strong><small>Attesa dall’ultima modifica prima del salvataggio.</small></span><select data-setting-key="backupDelay"><option value="15000">Dopo 15 secondi</option><option value="30000">Dopo 30 secondi</option><option value="60000">Dopo 1 minuto</option><option value="120000">Dopo 2 minuti</option></select></label>
+            <label class="settings-row"><span><strong>Sessioni conservate</strong><small>Limite complessivo dei documenti recuperabili.</small></span><select data-setting-key="backupMaxSessions"><option value="3">3 sessioni</option><option value="5">5 sessioni</option><option value="10">10 sessioni</option><option value="20">20 sessioni</option></select></label>
+          </div>
+        </div>
+        <div class="settings-card">
+          <div class="settings-card-head settings-card-head-actions"><div><h4>Documenti recuperabili</h4><p id="settingsBackupUsage">Calcolo spazio occupato…</p></div><button class="btn small" id="refreshBackupsBtn" type="button">Aggiorna</button></div>
+          <div class="settings-backup-list" id="settingsBackupList" aria-live="polite"><div class="settings-empty">Caricamento backup…</div></div>
+          <div class="settings-danger-row"><button class="btn small danger" id="clearAllBackupsBtn" type="button">Elimina tutti i backup</button></div>
+        </div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="shortcuts">
+        <div class="settings-section-head"><div><h3>Scorciatoie</h3><p>Cerca un comando e assegna una combinazione personalizzata.</p></div></div>
+        <label class="settings-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><span class="sr-only">Cerca scorciatoia</span><input id="shortcutSearchInput" type="search" placeholder="Cerca un comando…" autocomplete="off" /></label>
+        <div class="settings-card"><div class="settings-card-head"><h4>Comandi</h4><p>Seleziona la combinazione e premi i nuovi tasti. I conflitti vengono segnalati.</p></div><div class="settings-shortcut-list" id="shortcutList"></div></div>
+        <div class="settings-action-row"><button class="btn small" id="resetShortcutsBtn" type="button">Ripristina scorciatoie</button><span id="shortcutStatus" class="settings-inline-status" role="status"></span></div>
+      </section>
+
+      <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
+        <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
+        <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.31.1</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
+        <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" role="status">Controlla gli aggiornamenti o ricarica l’app mantenendo aperti i documenti.</p></div><div class="settings-card-actions settings-update-actions"><button class="btn small" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button><button class="btn small primary" id="reloadAppBtn" type="button" aria-describedby="forceUpdateStatus">Ricarica app</button><button class="btn small hidden" id="resumeReloadDraftBtn" type="button">Riprendi bozza</button></div></div>
+        <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
+        <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
+      </section>
+
+      </div>
+    </div>
+
+    <div class="settings-footer">
+      <div class="settings-autosave"><i></i><span id="settingsSaveNote">Impostazioni salvate automaticamente su questo dispositivo.</span></div>
+      <div class="settings-footer-actions"><button class="btn small" id="settingsResetCategoryBtn" type="button">Ripristina categoria</button><button class="btn small danger" id="settingsResetBtn" type="button">Ripristina tutto</button></div>
+    </div>
   </div>
   <div id="cropQuickActions" class="crop-quick-actions" role="toolbar" aria-label="Azioni ritaglio" hidden>
     <button class="btn small primary" type="button" data-crop-action="apply" title="Conferma ritaglio">Conferma</button>
