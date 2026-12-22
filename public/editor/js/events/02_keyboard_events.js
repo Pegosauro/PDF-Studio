@@ -64,6 +64,18 @@
 
     if (!App.els?.settingsPanel?.classList.contains("hidden")) return;
 
+    if (!isEditing && App.state.tool === "measure" && App.state.firstPoint?.polygon && !App.isModalDialogActive?.() &&
+        ["Enter","Backspace"].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "Enter") App.finishMeasurePolygon();
+      else {
+        const s = App.state.firstPoint;
+        s.polygon.pop();
+        if (!s.polygon.length) App.state.firstPoint = null;
+        App.renderOverlay(); App.syncMeasurePanel(null);
+      }
+      return;
+    }
     if (!isEditing && !App.isModalDialogActive?.() && App.state.tool === 'crop' &&
         !event.ctrlKey && !event.metaKey && !event.altKey && ['Enter', 'Escape'].includes(event.key)) {
       event.preventDefault();

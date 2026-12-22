@@ -92,7 +92,7 @@
       if (page.contentStream !== stream) return null;
       const added = resources(page).map(([name, keys]) =>
         [name, keys.filter(k => !before.get(name).includes(k))]);
-      return { ref, added, items: JSON.parse(JSON.stringify(items)),
+      return { ref, added, measureScale: info.measureScale, items: JSON.parse(JSON.stringify(items)),
         rotation: info.rotation, pdfRotation: info.pdfRotation, width: info.width, height: info.height, crop: info.crop };
     };
   };
@@ -115,7 +115,7 @@
     if (doc.getPageCount() !== record.layers.length) return;
     const pages = doc.getPages();
     for (const [i, layer] of record.layers.entries()) {
-      if (!layer) continue;
+      if (!layer || layer.scaleOnly) continue;
       const page = pages[i];
       const contents = page.node.Contents();
       const last = contents.size() - 1;

@@ -674,6 +674,7 @@
     App.pushHistory?.(built.tab === "texts" ? "inserimento testo da libreria" : "inserimento simbolo da libreria");
     App.placeLibraryCopiesAtPoint?.(built.copies, point);
     if (!Array.isArray(pageInfo.annotations)) pageInfo.annotations = [];
+    App.adaptDimensions?.(pageInfo,built.copies);
     pageInfo.annotations.push(...built.copies);
     App.selectAnnotations?.(built.copies.map(copy => copy.id));
 
@@ -710,6 +711,7 @@
     App.placeLibraryCopiesAtPageCenter(pageInfo, built.copies);
 
     if (!Array.isArray(pageInfo.annotations)) pageInfo.annotations = [];
+    App.adaptDimensions?.(pageInfo,built.copies);
     pageInfo.annotations.push(...built.copies);
     App.selectAnnotations?.(built.copies.map(copy => copy.id));
 

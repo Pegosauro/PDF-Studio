@@ -24,6 +24,11 @@
     if (tool && tool !== "select") {
       App.state.lastUsedTool = tool;
     }
+    App.state.calibrating = false;
+    if (tool === "measure") App.prepareMeasureSnap?.(App.getCurrentPage?.());
+    const badge = document.getElementById?.("measureSnapBadge");
+    if (badge) badge.hidden = true;
+    App.state.quickMeasure = null;
     App.state.tool = tool;
     if (tool === "line" || tool === "arrow") App.setLineToolMarkerDefaults?.(tool);
     if (App.els?.stage) {
@@ -82,6 +87,8 @@
       return;
     }
     App.state.tool = "select";
+    const badge = document.getElementById?.("measureSnapBadge");
+    if (badge) badge.hidden = true;
     if (App.els?.stage) {
       App.els.stage.dataset.tool = "select";
       App.els.stage.classList.remove("freehand-cursor");
@@ -110,6 +117,7 @@
     const pageInfo = App.getCurrentPage();
     if (!pageInfo) return;
 
+    if (App.state.tool === "measure") return App.insertMeasurement(pageInfo, point, event);
     if (App.state.tool === "text") {
       await App.insertTextAt(pageInfo, point);
       return;

@@ -14,6 +14,7 @@
       const page = App.state.pages[index];
       if (!page) return;
 
+      App.rotatePageDimensions?.(page,delta);
       page.rotation = ((page.rotation || 0) + delta + 360) % 360;
 
       if (Math.abs(delta) % 180 !== 0) {

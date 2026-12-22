@@ -15,7 +15,7 @@
     "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
     "W", "W*", "y", "'", "\""
   ]);
-  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 11;
+  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 12;
   const IDENTITY_MATRIX = Object.freeze([1, 0, 0, 1, 0, 0]);
   const editedBytesCache = new Map();
 
@@ -712,7 +712,7 @@
   // A single S can paint hundreds of independent CAD pen strokes. Keep fills
   // (holes), clipping paths and paths with interleaved state changes atomic.
   function strokeCandidates(candidate, operators, pad, clipBounds) {
-    if (candidate.requiresIsolatedScope || !/^[Ss]$/.test(candidate.originalOperator)) return [candidate];
+    if (candidate.requiresIsolatedScope) return [candidate];
     const strokes = [];
     let stroke;
     for (let i = candidate.startOperatorIndex; i < candidate.endOperatorIndex; i++) {
@@ -735,6 +735,7 @@
         stroke.rect = true;
       } else if (op.name === "h") stroke.points.push(...stroke.points.slice(0,2));
       else {
+        (stroke.curves ||= []).push(stroke.points.length/2-1);
         const [px,py] = stroke.points.slice(-2);
         const end = op.name === "c" ? [c,d] : [a,b];
         const control1 = op.name === "v" ? {x:px,y:py} : App.transformPdfPoint(candidate.ctm,x,y);
@@ -749,6 +750,11 @@
           stroke.points.push(point.x,point.y);
         }
       }
+    }
+    if (!/^[Ss]$/.test(candidate.originalOperator)) {
+      // Preserve holes and fill semantics as one editable object.
+      candidate.extra={measurePaths:strokes.map(({points,curves})=>({points,curves}))};
+      return [candidate];
     }
     const result = [];
     for (const [i, part] of strokes.entries()) {
@@ -767,7 +773,7 @@
         start:part.start, end:next ? operators[next.index-1].end : candidate.end,
         startOperatorIndex:part.index, endOperatorIndex:next ? next.index-1 : candidate.endOperatorIndex,
         extra:{
-          strokePoints:part.points, strokeRadius:pad, penVersion:candidate.penVersion,
+          strokePoints:part.points, curveStarts:part.curves, strokeRadius:pad, penVersion:candidate.penVersion,
           ...(part.rect ? { strokeRect:true } : {}),
           ...(split ? { strokePart: next ? "inner" : "last" } : {})
         }

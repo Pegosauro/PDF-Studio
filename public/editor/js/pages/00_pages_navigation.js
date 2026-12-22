@@ -24,6 +24,7 @@
 
     await App.renderCurrentPage();
 
+    if (App.state.tool === "measure") App.prepareMeasureSnap?.(App.getCurrentPage());
     if (App.state.tool === "pdf-object") {
       try {
         await App.prepareNativePdfObjectsForPage?.(App.getCurrentPage?.(), { silent: true });

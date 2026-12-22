@@ -6,6 +6,7 @@
 (function (App) {
   App.getAnnotationDisplayName = function getAnnotationDisplayName(ann) {
     if (!ann) return "Nessun oggetto";
+    if (ann.dimension) return ann.dimension.mode === "area" ? "Area rettangolare" : "Quota";
 
     const labels = {
       text: "Testo",
@@ -74,7 +75,7 @@
         show.add("rotation");
         show.add("actions");
       } else if (["line", "arrow"].includes(ann.type)) {
-        show.add("line");
+        show.add(ann.dimension ? "measure" : "line");
         show.add("actions");
       } else if (ann.type === "freehand") {
         show.add("freehand");
@@ -85,7 +86,7 @@
         show.add("actions");
       }
     } else {
-      show.add("tool");
+      show.add(tool === "measure" ? "measure" : "tool");
 
       if (tool === "crop") {
         show.add("crop");
@@ -111,6 +112,7 @@
       section.classList.toggle("inspector-hidden", !show.has(key));
     });
 
+    if (show.has("measure")) App.syncMeasurePanel?.(ann);
     App.updateCommentWorkspace?.(show.has("comment"));
     App.updateSelectedObjectLabel?.(ann, selected.length);
     App.updateToolInspectorTitle?.(tool);
@@ -158,6 +160,7 @@
 
   App.getToolDisplayInfo = function getToolDisplayInfo(tool) {
     const data = {
+      measure: { title: "Misure e quote", hint: "Indica due punti sulla tavola." },
       select: {
         title: "Seleziona / Sposta",
         hint: "Seleziona gli oggetti oppure trascina sul testo originale del PDF per copiarlo."

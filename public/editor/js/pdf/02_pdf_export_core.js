@@ -496,8 +496,9 @@
 
         const pageHeight = page.getHeight();
 
+        const dimensionBox = pageInfo.annotations?.some(a => a.dimension) ? page.getCropBox() : null;
         if (pageInfo.rotation) {
-          page.setRotation(App.libs.degrees(pageInfo.rotation));
+          page.setRotation(App.libs.degrees(((pageInfo.pdfRotation || 0) + pageInfo.rotation) % 360));
         }
 
         if (pageInfo.crop) {
@@ -529,7 +530,8 @@
             if (ann.type === "text") await App.exportText(page, ann, pageHeight, getFont);
             if (ann.type === "rect") App.exportRect(page, ann, pageHeight);
             if (ann.type === "ellipse") App.exportEllipse(page, ann, pageHeight);
-            if (ann.type === "line" || ann.type === "arrow") App.exportLine(page, ann, pageHeight);
+            if (ann.dimension) App.exportDimension(page,ann,dimensionBox,await getFont("Helvetica","regular"));
+            else if (ann.type === "line" || ann.type === "arrow") App.exportLine(page, ann, pageHeight);
             if (ann.type === "image") await App.exportImage(page, ann, pageHeight, out);
             if (ann.type === "freehand") App.exportFreehand(page, ann, pageHeight);
             if (ann.type === "comment") App.exportPdfComment?.(page, ann, pageHeight, out);
@@ -537,6 +539,9 @@
           if (options.layers) options.layers[i] = finishLayer?.() || null;
         }
 
+        if (options.layers && !options.layers[i] && pageInfo.measureScale) {
+          options.layers[i] = { scaleOnly: true, measureScale: pageInfo.measureScale };
+        }
         await App.exportYield?.();
       }
 

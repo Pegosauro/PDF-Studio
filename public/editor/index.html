@@ -122,6 +122,9 @@
   <script defer src="js/events/05_touch_events.js"></script>
   <script defer src="js/pdf/02a_save_storage.js"></script>
   <script defer src="js/pdf/02b_pdf_save.js"></script>
+  <script defer src="js/annotations/24_measure_snap.js"></script>
+  <script defer src="js/annotations/25_smart_dimensions.js"></script>
+  <script defer src="js/annotations/23_dimensions.js"></script>
   <script defer src="js/core/99_init.js"></script>
   <script defer src="js/pwa.js"></script>
 
@@ -193,6 +196,7 @@
           <button class="btn tool-btn" data-tool="comment" aria-label="Commento" title="Aggiungi commento PDF" data-tooltip="Commento"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/comment.svg" alt="" /></span><span class="tool-btn-label">Commento</span></button>
           <button class="btn tool-btn" data-tool="rect" aria-label="Rettangolo" title="Rettangolo" data-tooltip="Rettangolo"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/rect.svg" alt="" /></span><span class="tool-btn-label">Rettangolo</span></button>
           <button class="btn tool-btn" data-tool="ellipse" aria-label="Cerchio" title="Cerchio" data-tooltip="Cerchio"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/ellipse.svg" alt="" /></span><span class="tool-btn-label">Cerchio</span></button>
+          <button class="btn tool-btn" data-tool="measure" aria-label="Misure e quote" title="Misure e quote" data-tooltip="Misure e quote"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/measure.svg" alt="" /></span><span class="tool-btn-label">Quote</span></button>
           <button class="btn tool-btn" data-tool="line" aria-label="Linea" title="Linea" data-tooltip="Linea"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/line.svg" alt="" /></span><span class="tool-btn-label">Linea</span></button>
           <button class="btn tool-btn" data-tool="arrow" aria-label="Freccia" title="Freccia" data-tooltip="Freccia"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/arrow.svg" alt="" /></span><span class="tool-btn-label">Freccia</span></button>
           <button class="btn tool-btn" data-tool="freehand" aria-label="Disegno" title="Disegno" data-tooltip="Disegno"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/freehand.svg" alt="" /></span><span class="tool-btn-label">Disegno</span></button>
@@ -675,6 +679,35 @@
           </div>
         </div>
 
+        <div class="section" data-inspector-section="measure" id="measurePanel">
+          <h3>Misure e quote</h3>
+          <output id="measureValue" aria-live="polite">—</output>
+          <label>Strumento<select id="measureMode">
+            <option value="smart">Quota intelligente</option>
+            <option value="polygon">Poligono · area e perimetro</option>
+            <option value="aligned">Quota allineata</option><option value="horizontal">Quota orizzontale</option>
+            <option value="vertical">Quota verticale</option><option value="area">Area rettangolare</option>
+            <option value="quick">Distanza temporanea</option>
+          </select></label>
+          <p class="hint" id="measureHelp"></p>
+          <button type="button" class="btn small" id="measureSwap" hidden>Mostra raggio</button>
+          <button type="button" class="btn small" id="measureFinish" hidden>Chiudi poligono</button>
+          <label id="measureSnapRow"><input type="checkbox" id="measureSnap" checked /> Agganci automatici · Alt per sospendere</label>
+          <div class="measure-pair">
+            <label>Unità<select id="measureUnit"><option>mm</option><option>cm</option><option>m</option></select></label>
+            <label>Decimali<select id="measureDigits"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+          </div>
+          <div class="measure-pair">
+            <label>Colore<input type="color" id="measureColor" value="#d71920" /></label>
+            <label id="measureOffsetRow">Distacco (mm)<input type="text" inputmode="decimal" id="measureOffset" /></label>
+          </div>
+          <div class="measure-scale">
+            <label>Scala della pagina<span>1 : <input type="text" id="measureScale" inputmode="decimal" value="1" list="scalePresets" /></span></label>
+            <datalist id="scalePresets"><option value="1"></option><option value="2"></option><option value="5"></option><option value="10"></option><option value="20"></option><option value="50"></option><option value="100"></option></datalist>
+            <button type="button" class="btn small" id="measureCalibrate">Calibra su distanza nota</button>
+            <div class="hint">La scala aggiorna tutte le quote della pagina. Verificala su una misura nota.</div>
+          </div>
+        </div>
         <div class="section" data-inspector-section="line">
           <h3>Linea / Freccia</h3>
 
@@ -1239,5 +1272,6 @@
     <button type="button" id="saveNowBtn">Salva <kbd></kbd></button>
     <button type="button" id="saveAsBtn">Salva con nome… <kbd></kbd></button>
   </div>
+  <div id="measureSnapBadge" hidden></div>
 </body>
 </html>

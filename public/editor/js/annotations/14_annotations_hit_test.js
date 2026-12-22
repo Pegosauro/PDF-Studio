@@ -73,6 +73,7 @@
     }
 
     if (ann.type === "line" || ann.type === "arrow") {
+      if (ann.dimension) return App.hitDimension(point,ann,App.getHitTolerancePdf(ann));
       return App.hitTestLineOrArrow(point, ann, App.getHitTolerancePdf(ann));
     }
 
