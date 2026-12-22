@@ -223,15 +223,6 @@
   };
   App.annotationVisible = function annotationVisible(ann, visible) {
     const box = { ...App.getAnnotationBox(ann) };
-    if (ann.dimension && App.dimensionGeometry) {
-      const {lines,center,w,h}=App.dimensionGeometry(ann);
-      let left=center.x-w/2,right=left+w,top=center.y-h/2,bottom=top+h;
-      for (const pair of lines) for (const p of pair) {
-        left=Math.min(left,p.x); right=Math.max(right,p.x);
-        top=Math.min(top,p.y); bottom=Math.max(bottom,p.y);
-      }
-      return right>=visible.x && left<=visible.x+visible.w && bottom>=visible.y && top<=visible.y+visible.h;
-    }
     for (const callout of App.getTextCalloutLines?.(ann) || []) {
       const margin = Math.max(20, (12 + callout.strokeWidth * 1.2) * (callout.markerScale || 1));
       const right = Math.max(box.x + box.w, callout.x1 + margin, callout.x2 + margin);

@@ -212,7 +212,6 @@
 
   App.markDocumentDirty = function markDocumentDirty(reason = "") {
     App.state.unsavedChanges = true;
-    App.notePdfChange?.();
     App.state.lastExportSucceeded = false;
     App.updateDocumentTabs?.();
     if (reason) App.logDiagnosticInfo?.(`Documento modificato: ${reason}`);
@@ -221,7 +220,7 @@
   App.markDocumentClean = function markDocumentClean(reason = "") {
     App.state.unsavedChanges = false;
     App.state.lastCleanAt = new Date().toISOString();
-    App.cancelPdfAutosave?.();
+    if (reason === "export") App.state.lastExportSucceeded = true;
     App.updateDocumentTabs?.();
     const activeDocumentId = App.getActiveDocument?.()?.id || null;
     App.clearLocalBackup?.(false, activeDocumentId).finally?.(() => {

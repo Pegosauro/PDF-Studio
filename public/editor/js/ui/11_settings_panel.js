@@ -14,13 +14,12 @@
     smartGuidesEnabled: true, keepToolActive: false, activePageColor: "#d71920",
     keepActiveThumbVisible: true, highlightActivePage: true,
     sidebarThumbnailSize: "normal", confirmDeletePages: true, confirmDeleteObjects: false,
-    saveConfirmOverwrite: true, saveCheckChanges: true, saveKeepPrevious: true, saveAuto: false, saveEditable: true,
     backupEnabled: true, backupDelay: 30000, backupMaxSessions: 5
   };
   const NUMBER_KEYS = new Set(["wheelZoomSpeed", "handleSize", "selectionOutlineWidth", "dragSensitivity", "rotationSnapStep", "backupDelay", "backupMaxSessions"]);
   const CHECK_KEYS = new Set([
     "confirmDeletePages", "confirmDeleteObjects", "reduceEffects", "increasedContrast", "smartGuidesEnabled",
-    "keepToolActive", "keepActiveThumbVisible", "highlightActivePage", "saveConfirmOverwrite", "saveCheckChanges", "saveKeepPrevious", "saveAuto", "saveEditable", "backupEnabled"
+    "keepToolActive", "keepActiveThumbVisible", "highlightActivePage", "backupEnabled"
   ]);
   const COLOR_KEYS = new Set(["selectionColor", "handleColor", "activePageColor"]);
   const ENUMS = {
@@ -45,7 +44,7 @@
     selection: ["selectionColor", "selectionOutlineWidth", "handleColor", "handleSize"],
     view: ["sidebarThumbnailSize", "keepActiveThumbVisible", "highlightActivePage", "activePageColor"],
     performance: ["performanceMode", "mainRenderQuality", "thumbnailQuality", "cachePolicy"],
-    save: ["confirmDeleteObjects", "confirmDeletePages", "saveConfirmOverwrite", "saveCheckChanges", "saveKeepPrevious", "saveAuto", "saveEditable", "backupEnabled", "backupDelay", "backupMaxSessions"],
+    save: ["confirmDeleteObjects", "confirmDeletePages", "backupEnabled", "backupDelay", "backupMaxSessions"],
     shortcuts: [],
     about: []
   };
@@ -299,7 +298,6 @@
     }
     if (key === "commentMode" && !App.isSettingsPanelOpen()) App.scheduleCommentLayout?.();
     if (["thumbnailQuality", "sidebarThumbnailSize", "activePageColor", "highlightActivePage", "mainRenderQuality", "performanceMode", "cachePolicy"].includes(key)) App.scheduleSettingsRender?.(key);
-    if (key === "saveAuto") App.schedulePdfAutosave?.();
     if (["backupEnabled", "backupDelay"].includes(key)) {
       clearTimeout(App.localBackup?.timer);
       if (App.getSetting("backupEnabled")) App.scheduleLocalBackup?.();
@@ -348,7 +346,6 @@
   // inert state so closing the dialog cannot unlock another modal's background.
   let settingsBackground = [];
   App.openSettingsPanel = function openSettingsPanel(tab = "general") {
-    App.refreshPreviousPdf?.();
     const panel = App.els.settingsPanel;
     if (!panel) return;
     if (!panel.classList.contains("hidden")) {

@@ -17,10 +17,10 @@
           <div class="custom-dialog-icon" aria-hidden="true">${App.getDialogIconSvg?.("warning") || ""}</div>
           <div class="custom-dialog-content close-document-content">
             <h2 id="appCloseDocumentDialogTitle">Chiudi documento</h2>
-            <p>Il documento contiene modifiche non salvate.</p>
+            <p>Ci sono modifiche rispetto al PDF originale.</p>
             <div class="custom-dialog-detail close-document-detail">
               <strong>Prima di chiudere</strong>
-              <span>Vuoi salvare le modifiche prima di chiudere?</span>
+              <span>Puoi esportare il PDF modificato prima di chiudere.</span>
             </div>
             <div class="custom-dialog-actions close-document-actions">
               <div class="close-document-actions-left">
@@ -28,7 +28,7 @@
                 <button class="btn small ghost danger close-document-discard" type="button" data-close-action="discard">Chiudi senza salvare</button>
               </div>
               <div class="close-document-actions-right">
-                <button class="btn small primary" type="button" data-close-action="save">Salva</button>
+                <button class="btn small primary" type="button" data-close-action="export">Esporta</button>
               </div>
             </div>
           </div>
@@ -106,7 +106,6 @@
     }
     if (!App.state.pages.length) return false;
 
-    App.finishActiveTextEdit?.();
     if (!App.hasDocumentChanges?.()) {
       await App.resetWorkspaceAfterClose?.();
       return true;
@@ -115,11 +114,10 @@
     const action = await App.showCloseDocumentDialog?.();
     if (!action || action === "cancel") return false;
 
-    if (action === "save") {
-      const current = App.state;
-      if (!await App.savePdf?.() || current !== App.state || App.hasDocumentChanges?.()) return false;
-      await App.resetWorkspaceAfterClose?.();
-      return true;
+    if (action === "export") {
+      const exported = await App.exportWithOptions?.();
+      if (exported) await App.resetWorkspaceAfterClose?.();
+      return !!exported;
     }
 
     if (action === "discard") {

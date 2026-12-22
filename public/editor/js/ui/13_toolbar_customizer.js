@@ -12,7 +12,7 @@
   const SECTION_SELECTOR = ".tool-group[data-toolbar-section]";
   const LOCKED_SECTION_SELECTOR = "[data-toolbar-locked='true']";
   const DROP_INDICATOR_SELECTOR = ".toolbar-drop-before, .toolbar-drop-after";
-  const DEFAULT_TOOL_ORDER = ["select", "pdf-object", "crop", "text", "image", "highlight", "comment", "rect", "ellipse", "measure", "line", "arrow", "freehand", "libraryBtn"];
+  const DEFAULT_TOOL_ORDER = ["select", "pdf-object", "crop", "text", "image", "highlight", "comment", "rect", "ellipse", "line", "arrow", "freehand", "libraryBtn"];
   const DEFAULT_SECTION_ORDER = ["file", "tools", "actions"];
   const LOCKED_TOOL_IDS = new Set(["select"]);
   const TOOL_GUIDE = {
@@ -25,7 +25,6 @@
     comment: ["Commento", "Aggiunge una nota PDF compatibile."],
     rect: ["Rettangolo", "Disegna forme rettangolari configurabili."],
     ellipse: ["Cerchio", "Disegna cerchi ed ellissi."],
-    measure: ["Misure e quote", "Misura distanze e aree in scala."],
     line: ["Linea", "Disegna segmenti con stile configurabile."],
     arrow: ["Freccia", "Disegna linee con terminali a freccia."],
     freehand: ["Disegno", "Disegna tratti a mano libera."],

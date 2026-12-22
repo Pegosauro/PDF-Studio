@@ -298,7 +298,6 @@
       height: page.height,
       pdfRotation: page.pdfRotation || 0,
       rotation: page.rotation || 0,
-      measureScale: page.measureScale,
       crop: page.crop ? { ...page.crop } : null,
       draftCrop: null,
       annotations: (page.annotations || []).map(clonePageAnnotation),
@@ -399,7 +398,6 @@
         App.showToast?.("Progetto salvato", "info");
       }
 
-      App.detachPdfTarget?.();
       App.updateActiveDocumentName?.(saveResult?.filename || suggestedFilename, "project");
       App.markDocumentClean?.("salvataggio progetto");
       App.logDiagnosticInfo?.(`Progetto salvato: ${saveResult?.filename || App.getSuggestedProjectFilename()}, ${project.pages.length} pagine, ${project.sources.length} sorgenti, ${project.images?.length || 0} immagini`);
@@ -543,7 +541,6 @@
         height: page.height,
         pdfRotation: page.pdfRotation || 0,
         rotation: page.rotation || 0,
-        measureScale: page.measureScale,
         crop: page.crop ? { ...page.crop } : null,
         draftCrop: null,
         annotations,
@@ -719,7 +716,6 @@
       }
 
       if (App.state.pages.length) {
-        if (isPdf) App.attachPdfTarget?.(documentSession, file);
         App.updateActiveDocumentName?.(file.name, isImage ? "image" : "pdf");
         App.scheduleLocalBackup?.();
         opened += 1;

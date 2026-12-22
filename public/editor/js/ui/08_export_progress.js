@@ -37,8 +37,8 @@
 
   App.showExportProgress = function showExportProgress(totalPages = 0) {
     const dialog = App.createExportProgressDialog();
-    dialog.querySelector("h2").textContent = App.state.isSavingProject ? "Salvataggio PDF" : "Esportazione in corso";
-    dialog.querySelector("#exportProgressNote").textContent = "Attendi il completamento prima di chiudere la finestra.";
+    dialog.querySelector("h2").textContent = "Esportazione in corso";
+    dialog.querySelector("#exportProgressNote").textContent = "Non chiudere questa finestra durante l’esportazione.";
 
     App.exportProgress.active = true;
     App.exportProgress.startedAt = Date.now();
@@ -127,7 +127,6 @@
     });
 
     if (!isBusy) {
-      App.updateSaveControls?.();
       App.updateUndoButton?.();
       App.updatePageControls?.();
     }

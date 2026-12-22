@@ -1,10 +1,3 @@
-PDF Studio 4.0.0 - Misure, modifica oggetti e salvataggio diretto
-- Misure in scala, quota intelligente, agganci e calcolo di aree e perimetri.
-- Proprietà geometriche e stili degli oggetti PDF originali.
-- Salva, Salva con nome ed Esporta; protezione dalle modifiche esterne.
-- Ottimizzazioni di rendering, zoom, miniature e selezione vettoriale.
-- OCR rimandato a una versione successiva.
-
 PDF Studio 3.23.7 - Modifica diretta dei commenti
 - Indica il commento con il mouse o toccalo per modificare direttamente il testo.
 - Icona più discreta, con un’area interattiva più ampia del simbolo.

@@ -146,7 +146,6 @@
     App.pushHistory?.(copies.length > 1 ? "incolla oggetti" : "incolla oggetto");
 
     if (!Array.isArray(pageInfo.annotations)) pageInfo.annotations = [];
-    App.adaptDimensions?.(pageInfo,copies);
     pageInfo.annotations.push(...copies);
     App.selectAnnotations?.(copies.map(copy => copy.id));
 
@@ -176,7 +175,6 @@
 
     const copies = App.remapClonedAnnotationIds(duplicable, App.state.activeGroupId ? { forceGroupId: App.state.activeGroupId } : {}).map(ann => App.offsetAnnotation(ann, PASTE_OFFSET));
     if (!Array.isArray(pageInfo.annotations)) pageInfo.annotations = [];
-    App.adaptDimensions?.(pageInfo,copies);
     pageInfo.annotations.push(...copies);
     App.selectAnnotations?.(copies.map(copy => copy.id));
 

@@ -30,21 +30,10 @@
       App.els.dropzone.style.borderColor = "#b8b8b8";
     });
 
-    App.els.dropzone.addEventListener("drop", async event => {
+    App.els.dropzone.addEventListener("drop", event => {
       event.preventDefault();
       App.els.dropzone.style.borderColor = "#b8b8b8";
-      const files = [...event.dataTransfer.files];
-      const items = [...(event.dataTransfer.items || [])].filter(item => item.kind === "file");
-      await Promise.all(items.map(async (item, i) => {
-        try {
-          const handle = await item.getAsFileSystemHandle?.();
-          if (handle?.kind === "file" && files[i]?.name === handle.name) {
-            files[i] = await handle.getFile();
-            App.rememberPdfHandle?.(files[i], handle);
-          }
-        } catch { /* Il file rimane disponibile in sola lettura. */ }
-      }));
-      App.handleOpenFiles(files);
+      App.handleOpenFiles(event.dataTransfer.files);
     });
   };
 })(window.PDFStudio);

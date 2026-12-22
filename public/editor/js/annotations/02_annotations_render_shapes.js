@@ -54,7 +54,6 @@
     const selectedIdSet = new Set(selectedIds);
     const singleSelectedId = selectedIds.length === 1 ? selectedIds[0] : (selectedIds.length ? null : App.state.selectedAnnId);
     const selectedAnn = singleSelectedId ? pageInfo.annotations.find(ann => ann?.id === singleSelectedId) || null : null;
-    if (selectedAnn?.dimension) App.refreshMeasureValue?.(selectedAnn);
     const fadeForRevealIds = new Set();
 
     const renderAnnotations = App.getAnnotationRenderOrder?.(pageInfo) || pageInfo.annotations;
@@ -523,7 +522,6 @@
   };
 
   App.appendLineOrArrow = function appendLineOrArrow(svg, ann, box, common) {
-    if (ann.dimension) return App.dimensionSvg(svg,ann,box);
     App.normalizeLineAnnotation?.(ann);
 
     const x1 = (ann.x1 - box.x) * App.state.zoom;

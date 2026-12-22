@@ -117,7 +117,7 @@
         const transformed = typeof App.isNativePdfObjectTransformed === "function"
           ? App.isNativePdfObjectTransformed(object)
           : !!(object?.txPdf || object?.tyPdf);
-        if (!object || (object.nativeCopy ? object.deleted : !object.deleted && !object.textValue && !object.vectorStyle && !transformed)) return;
+        if (!object || (object.nativeCopy ? object.deleted : !object.deleted && !object.textValue && !transformed)) return;
         report.nativePdfObjects += 1;
         if (object.deleted) report.nativePdfObjectsDeleted += 1;
       });
@@ -317,7 +317,7 @@
     }
   };
 
-  App.createExportPdfBytes = async function createExportPdfBytes(pageIndexes = null, filename = "pdf_modificato.pdf", options = {}) {
+  App.createExportPdfBytes = async function createExportPdfBytes(pageIndexes = null, filename = "pdf_modificato.pdf") {
     App.finishActiveTextEdit?.();
     App.normalizeAppState?.({ silent: true });
     const exportIndexes = Array.isArray(pageIndexes)
@@ -496,9 +496,8 @@
 
         const pageHeight = page.getHeight();
 
-        const dimensionBox = pageInfo.annotations?.some(a => a.dimension) ? page.getCropBox() : null;
         if (pageInfo.rotation) {
-          page.setRotation(App.libs.degrees(((pageInfo.pdfRotation || 0) + pageInfo.rotation) % 360));
+          page.setRotation(App.libs.degrees(pageInfo.rotation));
         }
 
         if (pageInfo.crop) {
@@ -524,28 +523,21 @@
             ...(App.getAnnotationRenderOrder?.({ ...pageInfo, annotations: pageInfo.annotations.filter(ann => !ann.pageBackground) }, { forceGroupBlocks: true }) || pageInfo.annotations.filter(ann => !ann.pageBackground))
           ];
 
-          const finishLayer = options.layers && App.beginSaveLayer(page, pageInfo);
           for (const ann of orderedAnnotations) {
             if (ann.type === "highlight") App.exportHighlight(page, ann, pageHeight);
             if (ann.type === "text") await App.exportText(page, ann, pageHeight, getFont);
             if (ann.type === "rect") App.exportRect(page, ann, pageHeight);
             if (ann.type === "ellipse") App.exportEllipse(page, ann, pageHeight);
-            if (ann.dimension) App.exportDimension(page,ann,dimensionBox,await getFont("Helvetica","regular"));
-            else if (ann.type === "line" || ann.type === "arrow") App.exportLine(page, ann, pageHeight);
+            if (ann.type === "line" || ann.type === "arrow") App.exportLine(page, ann, pageHeight);
             if (ann.type === "image") await App.exportImage(page, ann, pageHeight, out);
             if (ann.type === "freehand") App.exportFreehand(page, ann, pageHeight);
             if (ann.type === "comment") App.exportPdfComment?.(page, ann, pageHeight, out);
           }
-          if (options.layers) options.layers[i] = finishLayer?.() || null;
         }
 
-        if (options.layers && !options.layers[i] && pageInfo.measureScale) {
-          options.layers[i] = { scaleOnly: true, measureScale: pageInfo.measureScale };
-        }
         await App.exportYield?.();
       }
 
-      if (options.layers) options.layers.length = totalPages;
       App.updateExportPhase?.("Scrittura bookmark...", 96);
       await App.exportBookmarksToPdf?.(out, exportedPages, exportIndexes);
       await App.exportYield?.();
@@ -563,7 +555,7 @@
       return { bytes, report: exportReport, totalPages, exportIndexes, pagesToExport };
     } catch (error) {
       App.logDiagnosticError?.("Errore creazione PDF esportato", error);
-      if (!options.saving) App.showExportError?.(error, lastProcessedPage, totalPages);
+      App.showExportError?.(error, lastProcessedPage, totalPages);
       throw error;
     } finally {
       sourceDocCache.clear();
@@ -728,7 +720,7 @@
   };
 
   App.exportDocument = async function exportDocument(options = {}) {
-    if (!App.state.pages.length || App.state.isExporting || App.state.isSavingProject) return;
+    if (!App.state.pages.length || App.state.isExporting) return;
 
     const pageIndexes = options.pageIndexes ?? null;
     const format = options.format || "pdf";
@@ -750,10 +742,6 @@
       multipleFiles: format !== "pdf" && totalPages > 1
     }) || { mode: "download" };
     if (saveTarget.mode === "cancelled") return false;
-    if (saveTarget.mode === "file" && await App.isWorkingPdf?.(saveTarget.handle)) {
-      App.showToast?.("Scegli un altro nome per esportare. Per aggiornare il PDF aperto usa Salva.", "warning");
-      return false;
-    }
 
     App.setStatus(format === "pdf" ? "Esportazione PDF..." : `Esportazione ${format.toUpperCase()}...`);
 
@@ -779,7 +767,12 @@
         });
       }
 
-      App.showToast?.("Esportazione completata", "info");
+      if (!Array.isArray(pageIndexes)) {
+        App.scheduleLocalBackup?.();
+        App.showToast?.(`${format === "pdf" ? "PDF" : format.toUpperCase()} esportato. Backup locale mantenuto.`, "info");
+        App.markDocumentClean?.("export");
+      }
+
       App.hideExportProgress?.();
       const exportedCount = result.report?.annotations ?? 0;
       App.setStatus(`${format === "pdf" ? "PDF" : format.toUpperCase()} esportato: ${totalPages} pagine, ${exportedCount} elementi`);
@@ -793,7 +786,7 @@
   };
 
   App.exportWithOptions = async function exportWithOptions(pageIndexes = null) {
-    if (!App.state.pages.length || App.state.isExporting || App.state.isSavingProject) return;
+    if (!App.state.pages.length || App.state.isExporting) return;
     const exportIndexes = Array.isArray(pageIndexes)
       ? pageIndexes.filter(index => index >= 0 && index < App.state.pages.length)
       : App.state.pages.map((_, index) => index);

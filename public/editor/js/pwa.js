@@ -3,7 +3,7 @@
    ========================================================== */
 
 (function () {
-  const APP_VERSION = "4.0.0";
+  const APP_VERSION = "3.31.3";
   const FORCE_UPDATE_STATE_KEY = "pdfStudio.forceUpdateState";
   const LAST_UPDATE_CHECK_KEY = "pdfStudio.lastUpdateCheck";
   let installPrompt = null;
@@ -295,7 +295,6 @@
     try {
       const files = await Promise.all(fileHandles.map(handle => handle.getFile()));
       const App = await waitForPdfStudio();
-      files.forEach((file, i) => App.rememberPdfHandle?.(file, fileHandles[i]));
       App.setStatus?.(`Apertura ${files.length === 1 ? files[0].name : `${files.length} file`}...`);
       await App.handleOpenFiles(files);
       App.updateDocumentWindowTitle?.();

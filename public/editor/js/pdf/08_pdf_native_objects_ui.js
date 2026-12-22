@@ -153,9 +153,7 @@
   };
 
   App.isNativePdfObjectSelected = function isNativePdfObjectSelected(id, pageInfo = App.getCurrentPage?.()) {
-    if (!pageInfo || !App.getNativePdfObjectById(id, pageInfo)) return false;
-    const ids = App.state.selectedNativePdfObjectIds;
-    return Array.isArray(ids) ? ids.includes(id) : App.state.selectedNativePdfObjectId === id;
+    return (App.getSelectedNativePdfObjectIds?.(pageInfo) || []).includes(id);
   };
 
   App.getNativePdfObjectGroupIds = function getNativePdfObjectGroupIds(id, pageInfo = App.getCurrentPage?.()) {
@@ -268,7 +266,6 @@
       merged.push(!previous ? object : {
         ...object,
         deleted: !!previous.deleted,
-        ...(previous.vectorStyle ? { vectorStyle: previous.vectorStyle } : {}),
         ...(typeof previous.textValue === "string" ? {textValue:previous.textValue,bboxPdf:{...previous.bboxPdf}} : {}),
         transformPdf: Array.isArray(previous.transformPdf) ? [...previous.transformPdf] : object.transformPdf,
         txPdf: Number(previous.txPdf || 0),
@@ -280,7 +277,7 @@
     // A legacy edit can address a compound path that is now split. Mixing
     // old and new ranges could discard the edit or produce overlapping edits.
     if (previousObjects.some(o=>o && !o.nativeCopy && !matched.has(o) && (o.deleted || o.nativePdfGroupId ||
-        o.txPdf || o.tyPdf || o.vectorStyle || o.textValue || App.isNativePdfObjectTransformed?.(o)))) {
+        o.txPdf || o.tyPdf || o.textValue || App.isNativePdfObjectTransformed?.(o)))) {
       return previousObjects;
     }
     return merged.concat(previousObjects.filter(o=>o?.nativeCopy));
@@ -572,11 +569,8 @@
       let minY = Infinity;
       let maxX = -Infinity;
       let maxY = -Infinity;
-      // During a gesture the index still describes the pre-drag positions.
-      const index = App.state.drag ? null : App.getNativePdfObjectSpatialIndex?.(pageInfo);
       for (const object of objects) {
-        const entry = index?.byId.get(object.id);
-        const box = entry?.object === object ? entry.box : App.getNativePdfObjectUiBox?.(pageInfo, object);
+        const box = App.getNativePdfObjectUiBox?.(pageInfo, object);
         if (!box) continue;
         minX = Math.min(minX, box.x);
         minY = Math.min(minY, box.y);
@@ -1085,7 +1079,7 @@
     if (!drag.moved && Math.hypot(screenDx, screenDy) < (App.getDragThreshold?.() || 4)) return true;
 
     if (!drag.copy && !drag.historyPushed) {
-      App.pushHistory?.(originals.length > 1 ? "spostamento oggetti PDF originali" : "spostamento oggetto PDF originale", { pageOnly: true });
+      App.pushHistory?.(originals.length > 1 ? "spostamento oggetti PDF originali" : "spostamento oggetto PDF originale");
       drag.historyPushed = true;
       drag.moved = true;
     }
@@ -1165,7 +1159,6 @@
     App.queueRenderOverlay?.();
     await App.renderCurrentPage?.({ preserveCanvas: true });
     if (App.getCurrentPage?.() !== pageInfo) return true;
-    App.refreshNativeGeometry?.();
     App.queueThumbRender?.(App.state.selectedPageIndex, 30);
     App.setStatus?.(copy ? (count===1 ? "Oggetto PDF copiato" : count+" oggetti PDF copiati") : count > 1
       ? `${count} oggetti spostati nei content stream del PDF originale`
@@ -1353,7 +1346,7 @@
     if (!drag.historyPushed && Math.hypot(viewportDx, viewportDy) < 0.5) return true;
 
     if (!drag.historyPushed) {
-      App.pushHistory?.(drag.ids.length > 1 ? "ridimensionamento oggetti PDF originali" : "ridimensionamento oggetto PDF originale", { pageOnly: true });
+      App.pushHistory?.(drag.ids.length > 1 ? "ridimensionamento oggetti PDF originali" : "ridimensionamento oggetto PDF originale");
       drag.historyPushed = true;
     }
 
@@ -1426,7 +1419,7 @@
     if (!drag.historyPushed && Math.abs(deltaAngle) < 0.25) return true;
 
     if (!drag.historyPushed) {
-      App.pushHistory?.(drag.ids.length > 1 ? "rotazione oggetti PDF originali" : "rotazione oggetto PDF originale", { pageOnly: true });
+      App.pushHistory?.(drag.ids.length > 1 ? "rotazione oggetti PDF originali" : "rotazione oggetto PDF originale");
       drag.historyPushed = true;
     }
 
@@ -1894,7 +1887,7 @@
     if (key === "ArrowDown") dy = step;
     if (!dx && !dy) return false;
 
-    App.pushHistory?.(objects.length > 1 ? "spostamento preciso oggetti PDF originali" : "spostamento preciso oggetto PDF originale", { pageOnly: true });
+    App.pushHistory?.(objects.length > 1 ? "spostamento preciso oggetti PDF originali" : "spostamento preciso oggetto PDF originale");
     const originals = objects.map(object => ({ id: object.id, transformPdf: getNativePdfObjectTransform(object) }));
     App.applyNativePdfSelectionTransform?.(pageInfo, originals, [1, 0, 0, 1, dx, dy]);
     App.invalidateNativePdfObjectCache?.(pageInfo);
@@ -1902,7 +1895,6 @@
     App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
     App.markPageDirty?.(App.state.selectedPageIndex, { reason: objects.length > 1 ? "oggetti PDF originali spostati" : "oggetto PDF originale spostato" });
     App.renderOverlay?.();
-    App.refreshNativeGeometry?.(objects);
     App.scheduleNativePdfObjectRender?.(pageInfo, 100);
     App.setStatus?.(objects.length > 1
       ? `${objects.length} oggetti PDF originali spostati di ${step}px`
@@ -2010,7 +2002,8 @@
     return true;
   };
 
-  App.getSelectedNativePdfGroupState = function getSelectedNativePdfGroupState(pageInfo = App.getCurrentPage?.(), objects = App.getSelectedNativePdfObjects?.(pageInfo) || []) {
+  App.getSelectedNativePdfGroupState = function getSelectedNativePdfGroupState(pageInfo = App.getCurrentPage?.()) {
+    const objects = App.getSelectedNativePdfObjects?.(pageInfo) || [];
     const groupId = objects.length > 1 ? objects[0]?.nativePdfGroupId : null;
     const isSingleGroup = !!groupId && objects.every(object => object.nativePdfGroupId === groupId);
     return { objects, groupId: isSingleGroup ? groupId : null, isSingleGroup };
@@ -2021,7 +2014,7 @@
     const groupState = App.getSelectedNativePdfGroupState?.(pageInfo);
     const objects = groupState?.objects || [];
     if (pageInfo && objects.length===1 && objects[0].vectorParts?.length>1) {
-      App.pushHistory?.("separazione testo vettoriale", { pageOnly: true });
+      App.pushHistory?.("separazione testo vettoriale");
       const {vectorParts,...parent}=objects[0];
       const pieces=vectorParts.map(part=>({
         ...parent,...part,id:parent.nativeCopy ? parent.id+"-"+part.id : part.id,kind:"vector",label:"Tratto vettoriale",nativePdfGroupId:null
@@ -2039,11 +2032,11 @@
     if (!pageInfo || objects.length < 2) return false;
 
     if (groupState.isSingleGroup) {
-      App.pushHistory?.("separazione gruppo oggetti PDF originali", { pageOnly: true });
+      App.pushHistory?.("separazione gruppo oggetti PDF originali");
       objects.forEach(object => { delete object.nativePdfGroupId; });
       App.setStatus?.(`${objects.length} oggetti PDF separati`);
     } else {
-      App.pushHistory?.("raggruppamento oggetti PDF originali", { pageOnly: true });
+      App.pushHistory?.("raggruppamento oggetti PDF originali");
       const groupId = `pdf-native-group-${App.uid?.() || Date.now()}`;
       objects.forEach(object => { object.nativePdfGroupId = groupId; });
       App.setStatus?.(`${objects.length} oggetti PDF raggruppati · ora si muovono assieme`);
@@ -2057,8 +2050,7 @@
 
   App.updateNativePdfInspector = function updateNativePdfInspector(objects = App.getSelectedNativePdfObjects?.() || []) {
     const count = objects.length;
-    App.refreshNativeGeometry?.(objects);
-    const groupState = App.getSelectedNativePdfGroupState?.(App.getCurrentPage?.(), objects);
+    const groupState = App.getSelectedNativePdfGroupState?.();
     const single = count === 1 ? objects[0] : null;
 
     App.setInspectorSectionTitle?.("pdf-object", count > 1
@@ -2288,7 +2280,7 @@
 
   App.renderNativePdfSelectionBox = function renderNativePdfSelectionBox(items, visible, pageInfo = App.getCurrentPage?.()) {
     if (!Array.isArray(items) || !items.length || !visible) return;
-    const frame = App.getNativePdfSelectionFrame?.(pageInfo, items);
+    const frame = App.getNativePdfSelectionFrame?.(pageInfo, items.map(item => item.object));
     if (!frame) return;
     const zoom = Math.max(0.1, App.state.zoom || 1);
     const screenPoints = getNativePdfScreenPoints(frame.corners, visible, zoom);
@@ -2437,19 +2429,22 @@
     const pageInfo = App.getCurrentPage?.();
     if (App.isNativePdfProtected?.(pageInfo) || !pageInfo?.nativePdfObjectsAnalyzed || !pageInfo.nativePdfViewportTransform || !visible) return;
 
-    const selectedObjects = App.getSelectedNativePdfObjects?.(pageInfo) || [];
-    const selectedIds = new Set(selectedObjects.map(object => object.id));
+    const selectedIds = new Set(App.getSelectedNativePdfObjectIds?.(pageInfo) || []);
     const marqueeIds = new Set(App.getNativePdfObjectMarqueeCandidateIds?.() || []);
+    const selectedItems = (App.getSelectedNativePdfObjects?.(pageInfo) || []).map(object => {
+      const corners = App.getNativePdfObjectUiCorners?.(pageInfo, object) || [];
+      return { object, corners, box: getNativePdfBoxFromCorners(corners) };
+    }).filter(item => item.box && item.corners.length === 4);
 
     const viewportRect = App.getStageWrapPdfRect?.(pageInfo) || visible;
     const renderRect = intersectNativePdfRects(viewportRect, visible);
     const spatialIndex = App.getNativePdfObjectSpatialIndex?.(pageInfo);
     if (!spatialIndex) App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
-    let entries = spatialIndex && renderRect && !(spatialIndex.count > NATIVE_PDF_DOM_HITBOX_LIMIT && selectedIds.size === spatialIndex.count)
+    let entries = spatialIndex && renderRect
       ? App.queryNativePdfObjectSpatialIndex(pageInfo, renderRect)
       : [];
     if (spatialIndex?.count > NATIVE_PDF_DOM_HITBOX_LIMIT) {
-      if (entries.length) renderNativePdfObjectMap(entries, renderRect, visible, selectedIds, marqueeIds);
+      renderNativePdfObjectMap(entries, renderRect, visible, selectedIds, marqueeIds);
     } else {
       entries.sort((left, right) => App.compareNativePdfPaintOrder?.(left.object, right.object) || 0);
       for (const { object, box, corners, stroke } of entries) {
@@ -2492,8 +2487,8 @@
 
     const drag = App.state.drag;
     if (drag?.copy && drag.offset && drag.sourcePage === pageInfo) {
-      const items = drag.ids.map(id=>App.getNativePdfObjectById(id,pageInfo)).filter(Boolean);
+      const items = drag.ids.map(id=>({object:App.getNativePdfObjectById(id,pageInfo)})).filter(item=>item.object);
       App.renderNativePdfSelectionBox?.(items,{...visible,x:visible.x-drag.offset.dx,y:visible.y-drag.offset.dy},pageInfo);
-    } else App.renderNativePdfSelectionBox?.(selectedObjects, visible, pageInfo);
+    } else App.renderNativePdfSelectionBox?.(selectedItems, visible, pageInfo);
   };
 })(window.PDFStudio);

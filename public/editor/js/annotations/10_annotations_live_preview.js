@@ -5,7 +5,7 @@
 
 (function (App) {
   App.isShapeTool = function isShapeTool(tool = App.state.tool) {
-    return ["rect", "ellipse", "line", "arrow", "measure", "freehand"].includes(tool);
+    return ["rect", "ellipse", "line", "arrow", "freehand"].includes(tool);
   };
 
   App.applyShapeConstraint = function applyShapeConstraint(tool, p1, p2, shiftKey = false) {
@@ -57,7 +57,6 @@
     const p2 = App.getLivePreviewEndPoint();
 
     if (!p1 || !p2) return null;
-    if (App.state.tool === "measure") return App.measurePreview(p1,p2,App.state.livePreviewShiftKey);
 
     if (App.state.tool === "line" || App.state.tool === "arrow") {
       return {
@@ -329,10 +328,7 @@
   App.updateLivePreviewFromMouse = function updateLivePreviewFromMouse(event) {
     if (!App.shouldTrackLivePreview(event)) return;
 
-    const raw = App.screenToPdfPoint(event);
-    const start = App.state.firstPoint;
-    App.state.livePreviewPoint = App.state.tool === "measure" && !start?.end && !start?.angle && !start?.circle
-      ? App.measureSnap(App.getCurrentPage(),raw,event.altKey).point : raw;
+    App.state.livePreviewPoint = App.screenToPdfPoint(event);
     App.state.livePreviewShiftKey = !!event.shiftKey;
     App.queueRenderOverlay?.();
   };

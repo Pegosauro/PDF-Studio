@@ -167,7 +167,6 @@
   App.cancelDocumentRenderActivity = function cancelDocumentRenderActivity(state = App.state) {
     if (!state) return;
 
-    App.cancelWheelZoom?.(state);
     state.renderToken = Number(state.renderToken || 0) + 1;
     state.textLayerToken = Number(state.textLayerToken || 0) + 1;
 
@@ -215,7 +214,6 @@
     const shouldTrimHeavyCaches = !!state.isLargePdf || App.documents.order.length > 3;
     if (!shouldTrimHeavyCaches) return;
 
-    App.releaseThumbPixels?.(state);
     state.thumbMap?.clear?.();
     for (const page of state.pages || []) page.thumbRenderedVersion = -1;
     App.clearPdfCacheForPages?.(state.pages || []);
@@ -276,7 +274,6 @@
 
     App.documents.activeId = target.id;
     App.state = target.state;
-    App.schedulePdfAutosave?.();
     App.applySharedDocumentState?.(App.state);
     App.els.outlineTree?.replaceChildren();
     App.hideOutlineContextMenu?.();
@@ -607,7 +604,6 @@
   };
 
   App.renderDocumentTabs = function renderDocumentTabs() {
-    App.updateSaveControls?.();
     const list = App.els.documentTabsList;
     const bar = App.els.documentTabsBar;
     if (!list || !bar) return;
@@ -643,7 +639,6 @@
 
       const dirty = document.createElement("span");
       dirty.className = "document-tab-dirty";
-      dirty.textContent = "*";
       dirty.setAttribute("aria-label", "Modifiche non salvate");
       dirty.classList.toggle("hidden", !documentSession.state?.unsavedChanges);
 
@@ -675,7 +670,6 @@
   };
 
   App.updateDocumentTabs = function updateDocumentTabs() {
-    App.updateSaveControls?.();
     const list = App.els.documentTabsList;
     const bar = App.els.documentTabsBar;
     if (!list || !bar || list.children.length !== App.documents.order.length) {
@@ -960,7 +954,7 @@
       event.preventDefault();
     }, { passive: false });
 
-    App.els.documentTabsOpenBtn?.addEventListener("click", () => App.openDocumentPicker());
+    App.els.documentTabsOpenBtn?.addEventListener("click", () => App.els.openPdfInput?.click());
     App.bindDocumentCombineEvents?.();
     App.els.documentRecoveryRestoreBtn?.addEventListener("click", () => App.restoreRecoverableDocuments?.());
     App.els.documentRecoveryDiscardBtn?.addEventListener("click", () => App.discardRecoverableDocuments?.());
@@ -970,10 +964,8 @@
   App.disposeDocumentState = function disposeDocumentState(documentSession) {
     const state = documentSession?.state;
     if (!state) return;
-    if (state === App.state) App.cancelPdfAutosave?.();
     App.cancelDocumentRenderActivity?.(state);
     state.thumbMap?.forEach?.(item => item?.wrapper?.remove?.());
-    App.releaseThumbPixels?.(state);
     state.thumbMap?.clear?.();
     App.clearPdfCacheForPages?.(state.pages || []);
     state.pages = [];

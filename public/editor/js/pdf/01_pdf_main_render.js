@@ -21,8 +21,6 @@
     App.updateZoomControls();
 
     if (!hasPages) {
-      App.cancelWheelZoom?.();
-      App.resetWheelZoomLayers?.();
       App.updateNativePdfToolAvailability?.();
       App.els.overlay.innerHTML = "";
       App.clearPdfTextLayer?.();
@@ -37,7 +35,6 @@
   };
 
   App.renderCurrentPage = async function renderCurrentPage(options = {}) {
-    App.cancelWheelZoom?.();
     App.finishActiveTextEdit?.();
     const state = App.state;
     const pageInfo = App.getCurrentPage();
@@ -60,7 +57,6 @@
 
     const canvas = App.els.canvas;
     const preserveCanvas = options.preserveCanvas === true && !pageInfo.blank && canvas.width > 0 && canvas.height > 0;
-    if (!preserveCanvas) App.resetWheelZoomLayers?.();
     const renderCanvas = preserveCanvas ? document.createElement("canvas") : canvas;
     const ctx = renderCanvas.getContext("2d");
     let renderedPdfPage = null;
@@ -125,7 +121,8 @@
         visibleContext.imageSmoothingEnabled = true;
         visibleContext.imageSmoothingQuality = App.getCanvasSmoothingQuality?.() || "high";
         visibleContext.drawImage(renderCanvas, 0, 0);
-        App.resetWheelZoomLayers?.();
+        renderCanvas.width = 1;
+        renderCanvas.height = 1;
       }
     } catch (error) {
       if (error?.name !== "RenderingCancelledException") {
@@ -142,10 +139,6 @@
       }
       return;
     } finally {
-      if (preserveCanvas) {
-        renderCanvas.width = 1;
-        renderCanvas.height = 1;
-      }
       if (App.state === state && token === state.renderToken) {
         state.renderTask = null;
         App.els.stage.classList.remove("is-rendering");

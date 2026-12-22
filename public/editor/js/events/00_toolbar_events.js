@@ -5,7 +5,7 @@
 
 (function (App) {
   App.bindToolbarEvents = function bindToolbarEvents() {
-    App.els.openPdfBtn.addEventListener("click", () => App.openDocumentPicker());
+    App.els.openPdfBtn.addEventListener("click", () => App.els.openPdfInput.click());
     App.els.libraryBtn?.addEventListener("click", () => App.toggleLibraryPanel?.());
     App.els.undoBtn.addEventListener("click", App.undoLast);
     App.els.redoBtn.addEventListener("click", App.redoLast);

@@ -54,8 +54,6 @@
     App.performance.thumbScrollRAF = requestAnimationFrame(step);
   };
 
-  const thumbSelections = new WeakMap();
-
   App.updateThumbSelection = function updateThumbSelection() {
     const container = App.els?.thumbs;
     if (!container) return;
@@ -71,23 +69,9 @@
       App.els.pageSelectionStatus.classList.toggle("hidden", !isMultiple);
     }
 
-    const previous = thumbSelections.get(container);
-    const touched = new Set([...selected, current]);
-    let nodes;
-    if (previous && container.children && previous.pages === App.state.pages &&
-        previous.length === container.children.length) {
-      nodes = [...new Set([...previous.touched, ...touched])]
-        .map(index => container.children[index]).filter(Boolean);
-    } else {
-      nodes = container.querySelectorAll(".thumb");
-    }
-    thumbSelections.set(container, { pages: App.state.pages, length: container.children?.length, touched });
-    nodes.forEach(node => {
+    container.querySelectorAll(".thumb").forEach(node => {
       const index = Number(node.dataset.index);
       const isSelected = selected.has(index);
-      node.tabIndex = index === current ? 0 : -1;
-      const page = App.state.pages?.[index];
-      if (page) node.setAttribute?.("aria-label", `Pagina ${index + 1}${isSelected ? ', selezionata' : ''}. ${page.blank ? 'Pagina vuota' : page.sourceName || 'PDF'}`);
       node.classList.toggle("selected", index === current);
       node.classList.toggle("page-current", index === current);
       node.classList.toggle("page-selected", isSelected);
@@ -196,10 +180,6 @@
       orderedNodes.forEach(node => fragment.appendChild(node));
       App.els.thumbs.replaceChildren(fragment);
     }
-    thumbSelections.set(App.els.thumbs, {
-      pages: App.state.pages, length: orderedNodes.length,
-      touched: new Set([...selectedIndexes, App.state.selectedPageIndex])
-    });
     App.observeThumbVisibility?.();
     App.trimThumbnailCache?.();
 

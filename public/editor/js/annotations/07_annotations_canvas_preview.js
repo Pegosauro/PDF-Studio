@@ -427,7 +427,6 @@
   };
 
   App.drawCanvasLine = function drawCanvasLine(ctx, ann, scale, visible) {
-    if (ann.dimension) return App.dimensionCanvas(ctx,ann,scale,visible);
     App.normalizeLineAnnotation?.(ann);
     App.applyCanvasStrokeStyle(ctx, ann, scale);
 

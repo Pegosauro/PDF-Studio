@@ -76,7 +76,7 @@
       return;
     }
 
-    if (["rect", "ellipse", "line", "arrow", "measure"].includes(App.state.tool)) {
+    if (["rect", "ellipse", "line", "arrow"].includes(App.state.tool)) {
       if (App.isEventInsideStagePage?.(event)) {
         await App.insertAt(App.screenToPdfPoint(event), event);
       }
@@ -358,7 +358,6 @@
       App.updateTextCalloutDrag(event);
       return;
     }
-    if (App.state.tool === "measure") App.showMeasureSnap?.(event);
     if (!App.state.drag) {
       App.clearSmartGuides?.();
       if (App.state.tool === "pdf-object") {

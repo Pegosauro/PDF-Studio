@@ -14,8 +14,6 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="comments.css" />
-  <link rel="stylesheet" href="geometry.css" />
-  <link rel="stylesheet" href="save.css" />
   <link rel="stylesheet" href="mobile.css" />
 
   <!-- Librerie incluse nell'app per l'utilizzo completamente offline -->
@@ -40,8 +38,6 @@
   <script defer src="js/pdf/07_pdf_native_objects_engine.js"></script>
   <script defer src="js/pdf/07b_pdf_native_objects_async.js"></script>
   <script defer src="js/pdf/08_pdf_native_objects_ui.js"></script>
-  <script defer src="js/pdf/08a_native_geometry.js"></script>
-  <script defer src="js/pdf/08b_native_style.js"></script>
   <script defer src="js/pdf/00_pdf_loader.js"></script>
   <script defer src="js/pdf/01_pdf_main_render.js"></script>
   <script defer src="js/pdf/05_pdf_text_layer.js"></script>
@@ -120,11 +116,6 @@
   <script defer src="js/ui/16_mobile_workspace.js"></script>
   <script defer src="js/ui/17_accessible_actions.js"></script>
   <script defer src="js/events/05_touch_events.js"></script>
-  <script defer src="js/pdf/02a_save_storage.js"></script>
-  <script defer src="js/pdf/02b_pdf_save.js"></script>
-  <script defer src="js/annotations/24_measure_snap.js"></script>
-  <script defer src="js/annotations/25_smart_dimensions.js"></script>
-  <script defer src="js/annotations/23_dimensions.js"></script>
   <script defer src="js/core/99_init.js"></script>
   <script defer src="js/pwa.js"></script>
 
@@ -174,10 +165,6 @@
         <div class="tool-group tool-group-file" aria-label="File" data-toolbar-section="file">
           <span class="tool-group-label">File</span>
           <button class="btn tool-btn file-action-btn file-action-primary" id="openPdfBtn" type="button" aria-label="Apri un documento" title="Apri un documento" data-tooltip="Apri"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/file-open.svg" alt="" /></span></button>
-          <span class="save-split">
-            <button type="button" class="btn tool-btn file-action-btn file-action-primary" id="savePdfBtn" aria-label="Salva PDF" data-tooltip="Salva" disabled><span class="tool-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l6 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7 3v6h8V3 M7 21v-8h10v8"/></svg></span></button>
-            <button class="btn" type="button" id="saveChoicesBtn" aria-label="Opzioni di salvataggio" aria-controls="saveChoices" aria-expanded="false" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
-          </span>
           <button class="btn tool-btn file-action-btn file-action-primary" id="exportBtn" type="button" aria-label="Esporta documento" title="Esporta documento" data-tooltip="Esporta"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/export.svg" alt="" /></span></button>
           <button class="btn tool-btn file-action-btn" id="printBtn" type="button" aria-label="Stampa documento" title="Stampa documento" data-tooltip="Stampa"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/print.svg" alt="" /></span></button>
           <input class="hidden" type="file" id="openPdfInput" accept=".pdf,.pdfstudio,application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple />
@@ -196,7 +183,6 @@
           <button class="btn tool-btn" data-tool="comment" aria-label="Commento" title="Aggiungi commento PDF" data-tooltip="Commento"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/comment.svg" alt="" /></span><span class="tool-btn-label">Commento</span></button>
           <button class="btn tool-btn" data-tool="rect" aria-label="Rettangolo" title="Rettangolo" data-tooltip="Rettangolo"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/rect.svg" alt="" /></span><span class="tool-btn-label">Rettangolo</span></button>
           <button class="btn tool-btn" data-tool="ellipse" aria-label="Cerchio" title="Cerchio" data-tooltip="Cerchio"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/ellipse.svg" alt="" /></span><span class="tool-btn-label">Cerchio</span></button>
-          <button class="btn tool-btn" data-tool="measure" aria-label="Misure e quote" title="Misure e quote" data-tooltip="Misure e quote"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/measure.svg" alt="" /></span><span class="tool-btn-label">Quote</span></button>
           <button class="btn tool-btn" data-tool="line" aria-label="Linea" title="Linea" data-tooltip="Linea"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/line.svg" alt="" /></span><span class="tool-btn-label">Linea</span></button>
           <button class="btn tool-btn" data-tool="arrow" aria-label="Freccia" title="Freccia" data-tooltip="Freccia"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/arrow.svg" alt="" /></span><span class="tool-btn-label">Freccia</span></button>
           <button class="btn tool-btn" data-tool="freehand" aria-label="Disegno" title="Disegno" data-tooltip="Disegno"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/freehand.svg" alt="" /></span><span class="tool-btn-label">Disegno</span></button>
@@ -306,7 +292,7 @@
               <h2>Apri uno o più PDF</h2>
               <p>
                 Potrai ritagliare pagine, riordinarle, eliminarle,
-                aggiungere testi e forme, poi salvare o esportare il PDF.
+                aggiungere testi e forme, poi esportare un nuovo PDF.
               </p>
             </div>
           </div>
@@ -407,52 +393,6 @@
             </button>
           </div>
 
-          <div id="nativeStyle" hidden>
-            <div class="vector-title"><strong>Aspetto tracciati</strong><button type="button" class="btn small" id="vectorReset">Ripristina stile</button></div>
-            <div class="vector-color" data-paint="stroke">
-              <label for="vector-stroke">Contorno</label>
-              <input type="color" aria-label="Colore contorno" />
-              <input type="text" id="vector-stroke" aria-label="Codice colore contorno" maxlength="7" spellcheck="false" />
-              <button type="button" class="btn small" title="Rimuovi contorno" aria-label="Rimuovi contorno">Nessuno</button>
-            </div>
-            <div class="vector-color" data-paint="fill">
-              <label for="vector-fill">Riempimento</label>
-              <input type="color" aria-label="Colore riempimento" />
-              <input type="text" id="vector-fill" aria-label="Codice colore riempimento" maxlength="7" spellcheck="false" />
-              <button type="button" class="btn small" title="Rimuovi riempimento" aria-label="Rimuovi riempimento">Nessuno</button>
-            </div>
-            <label class="vector-width">Spessore (mm)<input type="text" inputmode="decimal" id="vectorWidth" /></label>
-            <div class="hint" id="vectorHint"></div>
-          </div>
-          <div id="nativeGeometry" hidden>
-            <strong>Posizione e dimensioni</strong>
-            <div class="hint">Millimetri sul foglio, dall’angolo in alto a sinistra.</div>
-            <div class="geometry-fields">
-              <label>X<input type="text" inputmode="decimal" data-geometry="x" /></label>
-              <label>Y<input type="text" inputmode="decimal" data-geometry="y" /></label>
-              <label>Larghezza<input type="text" inputmode="decimal" data-geometry="w" /></label>
-              <label>Altezza<input type="text" inputmode="decimal" data-geometry="h" /></label>
-            </div>
-            <label class="geometry-lock"><input type="checkbox" checked id="nativeKeepRatio" /> Mantieni proporzioni</label>
-            <div class="geometry-turn"><label>Ruota di (°)<input type="text" inputmode="decimal" data-geometry="angle" /></label>
-              <button type="button" class="btn small" data-layout="flipX" title="Inverti sinistra e destra">Specchia ↔</button>
-              <button type="button" class="btn small" data-layout="flipY" title="Inverti alto e basso">Specchia ↕</button>
-            </div>
-            <strong>Allinea alla selezione</strong>
-            <div class="geometry-align">
-              <button class="btn" type="button" data-layout="x0" data-min="2" title="Sinistra" aria-label="Allinea sinistra"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M3 2v20" stroke="currentColor"/><rect x="3" y="5" width="8" height="5" rx="1"/><rect x="3" y="14" width="14" height="5" rx="1"/></g></svg></button>
-              <button class="btn" type="button" data-layout="x0.5" data-min="2" title="Centro orizzontale" aria-label="Allinea centro orizzontale"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M12 2v20" stroke="currentColor"/><rect x="8" y="5" width="8" height="5" rx="1"/><rect x="5" y="14" width="14" height="5" rx="1"/></g></svg></button>
-              <button class="btn" type="button" data-layout="x1" data-min="2" title="Destra" aria-label="Allinea destra"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M21 2v20" stroke="currentColor"/><rect x="13" y="5" width="8" height="5" rx="1"/><rect x="7" y="14" width="14" height="5" rx="1"/></g></svg></button>
-              <button class="btn" type="button" data-layout="y0" data-min="2" title="Alto" aria-label="Allinea alto"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M3 2v20" stroke="currentColor"/><rect x="3" y="5" width="8" height="5" rx="1"/><rect x="3" y="14" width="14" height="5" rx="1"/></g></svg></button>
-              <button class="btn" type="button" data-layout="y0.5" data-min="2" title="Centro verticale" aria-label="Allinea centro verticale"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M12 2v20" stroke="currentColor"/><rect x="8" y="5" width="8" height="5" rx="1"/><rect x="5" y="14" width="14" height="5" rx="1"/></g></svg></button>
-              <button class="btn" type="button" data-layout="y1" data-min="2" title="Basso" aria-label="Allinea basso"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M21 2v20" stroke="currentColor"/><rect x="13" y="5" width="8" height="5" rx="1"/><rect x="7" y="14" width="14" height="5" rx="1"/></g></svg></button>
-            </div>
-            <div class="geometry-fields">
-              <button class="btn small" type="button" data-layout="xgap" data-min="3">Distribuisci ↔</button>
-              <button class="btn small" type="button" data-layout="ygap" data-min="3">Distribuisci ↕</button>
-            </div>
-            <div class="hint">Con almeno tre elementi uniforma gli spazi mantenendo fermi gli estremi.</div>
-          </div>
           <div class="hint section-note">
             Trascina angoli o lati per ridimensionare e la maniglia superiore per ruotare. Shift mantiene le proporzioni o aggancia la rotazione a 15°.
           </div>
@@ -679,35 +619,6 @@
           </div>
         </div>
 
-        <div class="section" data-inspector-section="measure" id="measurePanel">
-          <h3>Misure e quote</h3>
-          <output id="measureValue" aria-live="polite">—</output>
-          <label>Strumento<select id="measureMode">
-            <option value="smart">Quota intelligente</option>
-            <option value="polygon">Poligono · area e perimetro</option>
-            <option value="aligned">Quota allineata</option><option value="horizontal">Quota orizzontale</option>
-            <option value="vertical">Quota verticale</option><option value="area">Area rettangolare</option>
-            <option value="quick">Distanza temporanea</option>
-          </select></label>
-          <p class="hint" id="measureHelp"></p>
-          <button type="button" class="btn small" id="measureSwap" hidden>Mostra raggio</button>
-          <button type="button" class="btn small" id="measureFinish" hidden>Chiudi poligono</button>
-          <label id="measureSnapRow"><input type="checkbox" id="measureSnap" checked /> Agganci automatici · Alt per sospendere</label>
-          <div class="measure-pair">
-            <label>Unità<select id="measureUnit"><option>mm</option><option>cm</option><option>m</option></select></label>
-            <label>Decimali<select id="measureDigits"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
-          </div>
-          <div class="measure-pair">
-            <label>Colore<input type="color" id="measureColor" value="#d71920" /></label>
-            <label id="measureOffsetRow">Distacco (mm)<input type="text" inputmode="decimal" id="measureOffset" /></label>
-          </div>
-          <div class="measure-scale">
-            <label>Scala della pagina<span>1 : <input type="text" id="measureScale" inputmode="decimal" value="1" list="scalePresets" /></span></label>
-            <datalist id="scalePresets"><option value="1"></option><option value="2"></option><option value="5"></option><option value="10"></option><option value="20"></option><option value="50"></option><option value="100"></option></datalist>
-            <button type="button" class="btn small" id="measureCalibrate">Calibra su distanza nota</button>
-            <div class="hint">La scala aggiorna tutte le quote della pagina. Verificala su una misura nota.</div>
-          </div>
-        </div>
         <div class="section" data-inspector-section="line">
           <h3>Linea / Freccia</h3>
 
@@ -1182,21 +1093,9 @@
           </div>
         </div>
         <div class="settings-card">
-          <div class="settings-card-head"><h4>Salvataggio PDF</h4><p>Salva aggiorna il documento. Esporta crea una copia indipendente.</p></div>
-          <div class="settings-rows">
-            <label class="settings-row settings-toggle-row"><span><strong>Conferma la prima sovrascrittura</strong><small>Chiedi conferma una volta per ogni PDF aperto.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveConfirmOverwrite" /></label>
-            <label class="settings-row settings-toggle-row"><span><strong>Verifica le modifiche esterne</strong><small>Se il file è cambiato sul disco, proponi di salvare una copia.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveCheckChanges" /></label>
-            <label class="settings-row settings-toggle-row"><span><strong>Conserva la versione precedente</strong><small>Conserva nel browser solo l’ultimo PDF sostituito, anche dopo la chiusura.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveKeepPrevious" /></label>
-            <label class="settings-row settings-toggle-row"><span><strong>Salvataggio automatico sul disco</strong><small>Dopo il primo salvataggio manuale, aggiorna il PDF attivo dopo 30 secondi di inattività.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveAuto" /></label>
-            <label class="settings-row settings-toggle-row"><span><strong>Riapri gli elementi modificabili</strong><small>Ricorda gli elementi degli ultimi 10 PDF salvati in questo browser. Negli altri lettori il PDF resta visibile.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveEditable" /></label>
-            <div class="settings-row save-history"><span id="previousPdfName">Nessuna versione precedente</span><button type="button" class="btn small" id="recoverPreviousPdf" disabled>Scarica</button><button type="button" class="btn small" id="forgetPreviousPdf" disabled>Elimina</button></div>
-            <div class="settings-row"><span>Elementi modificabili memorizzati</span><button type="button" class="btn small" id="clearSavedLayers">Svuota memoria</button></div>
-          </div>
-        </div>
-        <div class="settings-card">
           <div class="settings-card-head"><h4>Backup automatico</h4><p>Non viene salvata alcuna copia dei documenti aperti e mai modificati.</p></div>
           <div class="settings-rows">
-            <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non salvate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non esportate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
             <label class="settings-row"><span><strong>Frequenza</strong><small>Attesa dall’ultima modifica prima del salvataggio.</small></span><select data-setting-key="backupDelay"><option value="15000">Dopo 15 secondi</option><option value="30000">Dopo 30 secondi</option><option value="60000">Dopo 1 minuto</option><option value="120000">Dopo 2 minuti</option></select></label>
             <label class="settings-row"><span><strong>Sessioni conservate</strong><small>Limite complessivo dei documenti recuperabili.</small></span><select data-setting-key="backupMaxSessions"><option value="3">3 sessioni</option><option value="5">5 sessioni</option><option value="10">10 sessioni</option><option value="20">20 sessioni</option></select></label>
           </div>
@@ -1217,7 +1116,7 @@
 
       <section class="settings-section settings-tab-panel hidden" data-settings-panel="about">
         <div class="settings-section-head"><div><h3>Informazioni app</h3><p>Versione, stato offline, aggiornamenti e spazio occupato.</p></div></div>
-        <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">4.0.0</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
+        <dl class="settings-info-grid"><div><dt>Versione installata</dt><dd id="appVersionLabel">3.31.3</dd></div><div><dt>Disponibilità offline</dt><dd id="appOfflineStatus">Verifica…</dd></div><div><dt>Ultimo controllo</dt><dd id="appLastUpdateCheck">Mai</dd></div><div><dt>Spazio locale</dt><dd id="appStorageStatus">Calcolo…</dd></div></dl>
         <div class="settings-card"><div class="settings-card-head"><h4>Aggiornamenti</h4><p id="forceUpdateStatus" class="settings-update-status" role="status">Controlla gli aggiornamenti o ricarica l’app mantenendo aperti i documenti.</p></div><div class="settings-card-actions settings-update-actions"><button class="btn small" id="checkUpdateBtn" type="button">Controlla aggiornamenti</button><button class="btn small primary" id="reloadAppBtn" type="button" aria-describedby="forceUpdateStatus">Ricarica app</button><button class="btn small hidden" id="resumeReloadDraftBtn" type="button">Riprendi bozza</button></div></div>
         <div class="settings-card"><div class="settings-card-head"><h4>Gestione preferenze</h4><p>Trasferisci la configurazione su un altro dispositivo.</p></div><div class="settings-card-actions"><button class="btn small" id="importSettingsBtn" type="button">Importa…</button><button class="btn small" id="exportSettingsBtn" type="button">Esporta</button><input class="hidden" id="importSettingsInput" type="file" accept="application/json,.json" /></div></div>
         <details class="settings-advanced"><summary>Opzioni avanzate <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary><div class="settings-advanced-body settings-rows"><div class="settings-row"><span><strong>Reinstalla aggiornamento</strong><small>Scarica nuovamente l’app senza eliminare documenti o preferenze.</small></span><button class="btn small danger" id="reinstallUpdateBtn" type="button">Reinstalla</button></div></div></details>
@@ -1268,10 +1167,5 @@
       </div>
     </div>
   </section>
-  <div id="saveChoices" class="hidden" role="group" aria-label="Salvataggio PDF">
-    <button type="button" id="saveNowBtn">Salva <kbd></kbd></button>
-    <button type="button" id="saveAsBtn">Salva con nome… <kbd></kbd></button>
-  </div>
-  <div id="measureSnapBadge" hidden></div>
 </body>
 </html>

@@ -7,9 +7,7 @@
   const SHORTCUTS_KEY = "pdfstudio_shortcuts_v1";
   const SHORTCUT_DEFINITIONS = [
     { id: "open", label: "Apri documento", defaultValue: "Mod+O" },
-    { id: "save", label: "Salva PDF", defaultValue: "Mod+S" },
-    { id: "saveAs", label: "Salva con nome", defaultValue: "Mod+Shift+S" },
-    { id: "export", label: "Esporta documento", defaultValue: "Mod+Shift+E" },
+    { id: "export", label: "Esporta documento", defaultValue: "Mod+S" },
     { id: "search", label: "Cerca nel PDF", defaultValue: "Mod+F" },
     { id: "undo", label: "Annulla", defaultValue: "Mod+Z" },
     { id: "redo", label: "Ripeti", defaultValue: "Mod+Shift+Z" },
@@ -20,22 +18,12 @@
   App.DEFAULT_SHORTCUTS = Object.fromEntries(SHORTCUT_DEFINITIONS.map(item => [item.id, item.defaultValue]));
   App.customShortcuts = { ...App.DEFAULT_SHORTCUTS };
 
-  function migrateShortcuts(stored) {
-    if (!stored || typeof stored !== "object") return {};
-    if (!stored.save && stored.export === "Mod+S") delete stored.export;
-    for (const id of ["save", "saveAs", "export"]) {
-      if (!stored[id] && Object.values(stored).includes(App.DEFAULT_SHORTCUTS[id])) stored[id] = "";
-    }
-    return stored;
-  }
-
   App.loadCustomShortcuts = function loadCustomShortcuts() {
     let stored = {};
     try { stored = JSON.parse(localStorage.getItem(SHORTCUTS_KEY) || "{}"); } catch { stored = {}; }
-    stored = migrateShortcuts(stored);
     App.customShortcuts = { ...App.DEFAULT_SHORTCUTS };
     for (const item of SHORTCUT_DEFINITIONS) {
-      if (typeof stored[item.id] === "string") App.customShortcuts[item.id] = stored[item.id];
+      if (typeof stored[item.id] === "string" && stored[item.id]) App.customShortcuts[item.id] = stored[item.id];
     }
   };
 
@@ -51,7 +39,7 @@
       .filter(Boolean).join("+");
   };
 
-  App.matchesShortcutAction = (event, action) => !!App.customShortcuts?.[action] && App.shortcutFromEvent?.(event) === App.customShortcuts[action];
+  App.matchesShortcutAction = (event, action) => App.shortcutFromEvent?.(event) === App.customShortcuts?.[action];
 
   App.formatShortcut = value => String(value || "").replace("Mod", /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl").replaceAll("+", " + ");
 
@@ -124,8 +112,7 @@
   };
 
   App.runShortcutAction = async function runShortcutAction(action) {
-    if (action === "open") App.openDocumentPicker();
-    else if (action === "save" || action === "saveAs") await App.savePdf?.({ as: action === "saveAs" });
+    if (action === "open") App.els.openPdfInput?.click();
     else if (action === "export") await App.exportWithOptions?.();
     else if (action === "search") App.openPdfSearch?.();
     else if (action === "undo") await App.undoLast?.();
@@ -135,14 +122,7 @@
   };
 
   App.handleConfiguredShortcut = function handleConfiguredShortcut(event) {
-    if (!App.customShortcuts) return false;
-    const save = ["save", "saveAs"].find(id => App.matchesShortcutAction(event, id));
-    if (save && (!App.isTextEntryActive?.() || event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      if (!event.repeat && !App.isModalDialogActive?.()) App.runShortcutAction?.(save);
-      return true;
-    }
-    if (App.isTextEntryActive?.()) return false;
+    if (App.isTextEntryActive?.() || !App.customShortcuts) return false;
     const action = SHORTCUT_DEFINITIONS.find(item => App.matchesShortcutAction(event, item.id));
     if (!action) return false;
     event.preventDefault();
@@ -277,8 +257,7 @@
       for (const key of Object.keys(next)) if (Object.prototype.hasOwnProperty.call(payload.settings, key)) next[key] = App.normalizeAppSettingValue(key, payload.settings[key]);
       App.appSettings = next;
       if (payload.shortcuts && typeof payload.shortcuts === "object") {
-        const imported = migrateShortcuts(payload.shortcuts);
-        for (const id of Object.keys(App.DEFAULT_SHORTCUTS)) if (typeof imported[id] === "string") App.customShortcuts[id] = imported[id];
+        for (const id of Object.keys(App.DEFAULT_SHORTCUTS)) if (typeof payload.shortcuts[id] === "string") App.customShortcuts[id] = payload.shortcuts[id];
         App.saveCustomShortcuts?.();
       }
       App.saveSettingsToStorage?.(); App.applySettingsToDocument?.(); App.syncSettingsPanel?.(); App.renderShortcutList?.(); App.scheduleSettingsRender?.("performanceMode");
