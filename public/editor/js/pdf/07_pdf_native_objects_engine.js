@@ -15,7 +15,7 @@
     "sh", "T*", "Tc", "Td", "TD", "Tf", "Tj", "TJ", "TL", "Tm", "Tr", "Ts", "Tw", "Tz", "v", "w",
     "W", "W*", "y", "'", "\""
   ]);
-  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 10;
+  const NATIVE_PDF_OBJECT_ANALYSIS_VERSION = 11;
   const IDENTITY_MATRIX = Object.freeze([1, 0, 0, 1, 0, 0]);
   const editedBytesCache = new Map();
 
@@ -822,8 +822,8 @@
         items.sort((a,b)=>a.rangeStart-b.rangeStart);
       }
       const vectorParts = items.map(({rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,
-        originalOperator,strokePoints,strokeRadius,bboxPdf,id}) => ({
-        rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator,strokePoints,strokeRadius,bboxPdf,id
+        originalOperator,strokePoints,strokeRadius,bboxPdf,id,vectorPaint}) => ({
+        rangeStart,rangeEnd,segmentFingerprint,ctm,strokePart,originalOperator,strokePoints,strokeRadius,bboxPdf,id,vectorPaint
       }));
       for (const part of vectorParts) {
         if (!part.strokePoints) part.contourPoints = contour(part);
@@ -1057,13 +1057,14 @@
     const graphicsStack = Array.isArray(initialState.graphicsStack)
       ? initialState.graphicsStack.map(saved => ({
         ctm: Array.isArray(saved.ctm) ? [...saved.ctm] : [...IDENTITY_MATRIX],
-        lineWidth: Number(saved.lineWidth) || 1,
+        lineWidth: saved.lineWidth ?? 1, stroke: saved.stroke, fill: saved.fill,
         clipBounds: cloneBounds(saved.clipBounds),
         textState: snapshotTextState(saved.textState)
       }))
       : [];
     let ctm = Array.isArray(initialState.ctm) ? [...initialState.ctm] : [...IDENTITY_MATRIX];
-    let lineWidth = Number(initialState.lineWidth) || 1;
+    let lineWidth = initialState.lineWidth ?? 1;
+    let { stroke = "#000000", fill = "#000000" } = initialState;
     let clipBounds = cloneBounds(initialState.clipBounds) || boxToBounds(options.pageBox);
     let inText = false;
     let path = null;
@@ -1089,6 +1090,17 @@
       const operation = operators[operatorIndex];
       const name = operation.name;
 
+      if (/^(?:RG|rg|G|g|K|k|SCN?|scn?|CS|cs)$/.test(name)) {
+        const values = numericOperands(operation);
+        const channels = name.toLowerCase() === "g" ? Array(3).fill(values[0]) :
+          name.toLowerCase() === "rg" ? values : [];
+        const color = channels.length === 3 && channels.every(Number.isFinite)
+          ? "#" + channels.map(n => Math.round(Math.max(0, Math.min(1, n))*255).toString(16).padStart(2,"0")).join("")
+          : null;
+        if (name === name.toUpperCase()) stroke = color;
+        else fill = color;
+      }
+      if (name === "gs") lineWidth = null;
       if (TEXT_OPERATORS.has(name) || inText) markTextInScopes();
       if (name === "BT") {
         inText = true;
@@ -1160,7 +1172,7 @@
       if (name === "q") {
         graphicsStack.push({
           ctm: [...ctm],
-          lineWidth,
+          lineWidth, stroke, fill,
           clipBounds: cloneBounds(clipBounds),
           textState: snapshotTextState(textState)
         });
@@ -1182,6 +1194,7 @@
         if (saved) {
           ctm = saved.ctm;
           lineWidth = saved.lineWidth;
+          stroke = saved.stroke; fill = saved.fill;
           clipBounds = cloneBounds(saved.clipBounds);
           textState = createTextState(saved.textState);
         }
@@ -1263,7 +1276,7 @@
           const scaleX = Math.hypot(path.ctm[0], path.ctm[1]);
           const scaleY = Math.hypot(path.ctm[2], path.ctm[3]);
           const isStroke = /[SBsb]/.test(name);
-          const pad = isStroke ? Math.max(0.25, lineWidth * Math.max(scaleX, scaleY) / 2) : 0;
+          const pad = isStroke ? Math.max(0.25, (lineWidth ?? 1) * Math.max(scaleX, scaleY) / 2) : 0;
           const rawBbox = {
             x: path.bounds.minX - pad,
             y: path.bounds.minY - pad,
@@ -1287,6 +1300,13 @@
               requiresIsolatedScope: !!path.hasClip
             };
             for (const part of strokeCandidates(candidate, operators, pad, clipBounds)) {
+              // Never wrap a clip or split a path containing state changes.
+              const end = part.endOperatorIndex + (part.extra?.strokePart === "inner" ? 1 : 0);
+              if (!path.hasClip && operators.slice(part.startOperatorIndex, end).every(op => PATH_BUILD_OPERATORS.has(op.name))) {
+                part.extra = { ...part.extra, vectorPaint: {
+                  stroke, fill, lineWidth, matrix: path.ctm.slice(0, 4)
+                }};
+              }
               candidates.push(part);
               addCandidateToScopes(part, part.scopeIds);
             }
@@ -1376,12 +1396,12 @@
       reason: null,
       finalState: {
         ctm: [...ctm],
-        lineWidth,
+        lineWidth, stroke, fill,
         clipBounds: cloneBounds(clipBounds),
         textState: snapshotTextState(textState),
         graphicsStack: graphicsStack.map(saved => ({
           ctm: [...saved.ctm],
-          lineWidth: saved.lineWidth,
+          lineWidth: saved.lineWidth, stroke: saved.stroke, fill: saved.fill,
           clipBounds: cloneBounds(saved.clipBounds),
           textState: snapshotTextState(saved.textState)
         }))
@@ -1896,7 +1916,7 @@
     return !isIdentityPdfMatrix(App.getNativePdfObjectTransform(object));
   };
 
-  App.isNativePdfObjectEdited = object => object?.nativeCopy ? !object.deleted : object?.deleted || typeof object?.textValue === "string" ||
+  App.isNativePdfObjectEdited = object => object?.nativeCopy ? !object.deleted : object?.deleted || !!object?.vectorStyle || typeof object?.textValue === "string" ||
     App.isNativePdfObjectTransformed(object);
 
   function localTransformForCtm(ctm, pageTransform) {
@@ -1934,6 +1954,51 @@
       }
     }
     return "\n% PDF Studio: oggetto PDF originale eliminato\n";
+  }
+
+  // The CTM can be set inside an isolated q/Q range. Use the actual path
+  // matrix, not the range's initial CTM. Width is in local PDF units.
+  App.vectorWidthScale = object => {
+    const [a,b,c,d] = object.vectorPaint.matrix;
+    const [e,f,g,h] = App.getNativePdfObjectTransform(object);
+    const x = e*a+g*b, y = f*a+h*b, u = e*c+g*d, v = f*c+h*d;
+    const scale = Math.hypot(x,y);
+    if (!scale || Math.abs(scale-Math.hypot(u,v)) > scale*1e-5 ||
+        Math.abs(x*u+y*v) > scale*scale*1e-5) return null;
+    return scale * 25.4 / 72;
+  };
+
+  function styledVector(edit, source) {
+    const style = edit.vectorStyle;
+    if (!style || edit.deleted) return source;
+    const {operators, unsupported} = App.tokenizeNativePdfContent(source);
+    const inner = edit.strokePart === "inner";
+    const paint = operators.filter(op => PATH_PAINT_OPERATORS.has(op.name) && op.name !== "n");
+    const fail = () => { throw new Error("Impossibile isolare lo stile di questo tracciato."); };
+    if (unsupported || edit.kind !== "vector" || paint.length !== (inner ? 0 : 1)) fail();
+    const op = inner ? { name:"S", start:source.length, end:source.length } : paint[0];
+    const end = inner ? operators.length : operators.indexOf(op);
+    let start = end;
+    while (start && PATH_BUILD_OPERATORS.has(operators[start-1].name)) start--;
+    if (start === end || !["m","re"].includes(operators[start].name)) fail();
+    const from = operators[start].start;
+    const stroke = style.stroke === undefined ? /[SsBb]/.test(op.name) : style.stroke !== null;
+    const fill = style.fill === undefined ? /[fFbB]/.test(op.name) : style.fill !== null;
+    if (!stroke && !fill) fail();
+    const commands = ["q"];
+    for (const [color, command] of [[style.stroke,"RG"],[style.fill,"rg"]]) {
+      if (color == null) continue;
+      if (typeof color !== "string" || !/^#[0-9a-f]{6}$/i.test(color)) fail();
+      commands.push(color.slice(1).match(/../g).map(pair => formatPdfNumber(parseInt(pair,16)/255)).join(" ")+" "+command);
+    }
+    if (style.width !== undefined) {
+      if (!Number.isFinite(style.width) || style.width < 0 || style.width > 100000) fail();
+      commands.push(formatPdfNumber(style.width)+" w");
+    }
+    commands.push(source.slice(from,op.start));
+    if (/^[sb]/.test(op.name)) commands.push("h");
+    commands.push(fill ? (stroke ? "B" : "f") + (op.name.endsWith("*") ? "*" : "") : "S", "Q");
+    return source.slice(0,from)+"\n"+commands.join("\n")+"\n"+source.slice(op.end);
   }
 
   // Paint a duplicate at its source, before the original changes any state.
@@ -2099,7 +2164,7 @@
             fonts ||= getFontMetadata(page.node.Resources(), page.doc, libs);
             segment = replaceTextOperand(item,originalSegment,fonts);
           }
-          copies.push(paintNativeCopy(item,segment));
+          copies.push(paintNativeCopy(item,styledVector(item,segment)));
         }
         const unchanged = !edit;
         edit ||= first;
@@ -2108,10 +2173,12 @@
           fonts ||= getFontMetadata(page.node.Resources(),page.doc,libs);
           originalSegment = replaceTextOperand(edit,originalSegment,fonts);
         }
+        if (!unchanged) originalSegment = styledVector(edit, originalSegment);
         let replacement;
         // Finish earlier subpaths before changing the CTM. An erased final
         // close-and-stroke must not close the preceding open subpath.
         if (unchanged || (textEdit && !App.isNativePdfObjectTransformed(edit))) replacement = originalSegment;
+        else if (edit.vectorStyle && !edit.deleted && !edit.strokePart && !App.isNativePdfObjectTransformed(edit)) replacement = originalSegment;
         else if (edit.textSpan) replacement = editTextRun(edit,originalSegment);
         else if (edit.strokePart && edit.deleted) replacement = edit.strokePart === "last" ? "\nS\n" : "\n";
         else if (edit.strokePart) {
@@ -2159,7 +2226,7 @@
   App.getNativePdfEditSignature = function getNativePdfEditSignature(pageInfo) {
     const signature = (pageInfo?.nativePdfObjects || [])
       .filter(App.isNativePdfObjectEdited)
-      .map(object => `${object.id}:${JSON.stringify(object.textValue)}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
+      .map(object => `${object.id}:${JSON.stringify(object.textValue)}:${JSON.stringify(object.vectorStyle)}:${object.deleted ? 1 : 0}:${App.getNativePdfObjectTransform(object).map(formatPdfNumber).join(",")}`)
       .join("|");
     return fingerprintSource(signature);
   };

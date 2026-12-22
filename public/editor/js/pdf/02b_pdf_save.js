@@ -172,6 +172,7 @@
     if (!session || !state.pages.length || state.isSavingProject || state.isExporting || App.documents.loadingDocumentId) return false;
     const target = targets.get(session);
     if (auto && (!target?.saved || !App.getSetting("saveAuto"))) return false;
+    if (!auto && (document.activeElement?.dataset?.geometry || document.activeElement?.closest?.("#nativeStyle"))) document.activeElement.blur();
     if (!auto) App.finishActiveTextEdit?.();
     if (!as && !state.unsavedChanges) return false;
     const revision = version(state);

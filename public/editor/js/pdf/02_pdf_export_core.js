@@ -117,7 +117,7 @@
         const transformed = typeof App.isNativePdfObjectTransformed === "function"
           ? App.isNativePdfObjectTransformed(object)
           : !!(object?.txPdf || object?.tyPdf);
-        if (!object || (object.nativeCopy ? object.deleted : !object.deleted && !object.textValue && !transformed)) return;
+        if (!object || (object.nativeCopy ? object.deleted : !object.deleted && !object.textValue && !object.vectorStyle && !transformed)) return;
         report.nativePdfObjects += 1;
         if (object.deleted) report.nativePdfObjectsDeleted += 1;
       });

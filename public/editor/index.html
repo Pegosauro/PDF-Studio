@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="comments.css" />
+  <link rel="stylesheet" href="geometry.css" />
   <link rel="stylesheet" href="save.css" />
   <link rel="stylesheet" href="mobile.css" />
 
@@ -39,6 +40,8 @@
   <script defer src="js/pdf/07_pdf_native_objects_engine.js"></script>
   <script defer src="js/pdf/07b_pdf_native_objects_async.js"></script>
   <script defer src="js/pdf/08_pdf_native_objects_ui.js"></script>
+  <script defer src="js/pdf/08a_native_geometry.js"></script>
+  <script defer src="js/pdf/08b_native_style.js"></script>
   <script defer src="js/pdf/00_pdf_loader.js"></script>
   <script defer src="js/pdf/01_pdf_main_render.js"></script>
   <script defer src="js/pdf/05_pdf_text_layer.js"></script>
@@ -400,6 +403,52 @@
             </button>
           </div>
 
+          <div id="nativeStyle" hidden>
+            <div class="vector-title"><strong>Aspetto tracciati</strong><button type="button" class="btn small" id="vectorReset">Ripristina stile</button></div>
+            <div class="vector-color" data-paint="stroke">
+              <label for="vector-stroke">Contorno</label>
+              <input type="color" aria-label="Colore contorno" />
+              <input type="text" id="vector-stroke" aria-label="Codice colore contorno" maxlength="7" spellcheck="false" />
+              <button type="button" class="btn small" title="Rimuovi contorno" aria-label="Rimuovi contorno">Nessuno</button>
+            </div>
+            <div class="vector-color" data-paint="fill">
+              <label for="vector-fill">Riempimento</label>
+              <input type="color" aria-label="Colore riempimento" />
+              <input type="text" id="vector-fill" aria-label="Codice colore riempimento" maxlength="7" spellcheck="false" />
+              <button type="button" class="btn small" title="Rimuovi riempimento" aria-label="Rimuovi riempimento">Nessuno</button>
+            </div>
+            <label class="vector-width">Spessore (mm)<input type="text" inputmode="decimal" id="vectorWidth" /></label>
+            <div class="hint" id="vectorHint"></div>
+          </div>
+          <div id="nativeGeometry" hidden>
+            <strong>Posizione e dimensioni</strong>
+            <div class="hint">Millimetri sul foglio, dall’angolo in alto a sinistra.</div>
+            <div class="geometry-fields">
+              <label>X<input type="text" inputmode="decimal" data-geometry="x" /></label>
+              <label>Y<input type="text" inputmode="decimal" data-geometry="y" /></label>
+              <label>Larghezza<input type="text" inputmode="decimal" data-geometry="w" /></label>
+              <label>Altezza<input type="text" inputmode="decimal" data-geometry="h" /></label>
+            </div>
+            <label class="geometry-lock"><input type="checkbox" checked id="nativeKeepRatio" /> Mantieni proporzioni</label>
+            <div class="geometry-turn"><label>Ruota di (°)<input type="text" inputmode="decimal" data-geometry="angle" /></label>
+              <button type="button" class="btn small" data-layout="flipX" title="Inverti sinistra e destra">Specchia ↔</button>
+              <button type="button" class="btn small" data-layout="flipY" title="Inverti alto e basso">Specchia ↕</button>
+            </div>
+            <strong>Allinea alla selezione</strong>
+            <div class="geometry-align">
+              <button class="btn" type="button" data-layout="x0" data-min="2" title="Sinistra" aria-label="Allinea sinistra"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M3 2v20" stroke="currentColor"/><rect x="3" y="5" width="8" height="5" rx="1"/><rect x="3" y="14" width="14" height="5" rx="1"/></g></svg></button>
+              <button class="btn" type="button" data-layout="x0.5" data-min="2" title="Centro orizzontale" aria-label="Allinea centro orizzontale"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M12 2v20" stroke="currentColor"/><rect x="8" y="5" width="8" height="5" rx="1"/><rect x="5" y="14" width="14" height="5" rx="1"/></g></svg></button>
+              <button class="btn" type="button" data-layout="x1" data-min="2" title="Destra" aria-label="Allinea destra"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(0 12 12)"><path d="M21 2v20" stroke="currentColor"/><rect x="13" y="5" width="8" height="5" rx="1"/><rect x="7" y="14" width="14" height="5" rx="1"/></g></svg></button>
+              <button class="btn" type="button" data-layout="y0" data-min="2" title="Alto" aria-label="Allinea alto"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M3 2v20" stroke="currentColor"/><rect x="3" y="5" width="8" height="5" rx="1"/><rect x="3" y="14" width="14" height="5" rx="1"/></g></svg></button>
+              <button class="btn" type="button" data-layout="y0.5" data-min="2" title="Centro verticale" aria-label="Allinea centro verticale"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M12 2v20" stroke="currentColor"/><rect x="8" y="5" width="8" height="5" rx="1"/><rect x="5" y="14" width="14" height="5" rx="1"/></g></svg></button>
+              <button class="btn" type="button" data-layout="y1" data-min="2" title="Basso" aria-label="Allinea basso"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)"><path d="M21 2v20" stroke="currentColor"/><rect x="13" y="5" width="8" height="5" rx="1"/><rect x="7" y="14" width="14" height="5" rx="1"/></g></svg></button>
+            </div>
+            <div class="geometry-fields">
+              <button class="btn small" type="button" data-layout="xgap" data-min="3">Distribuisci ↔</button>
+              <button class="btn small" type="button" data-layout="ygap" data-min="3">Distribuisci ↕</button>
+            </div>
+            <div class="hint">Con almeno tre elementi uniforma gli spazi mantenendo fermi gli estremi.</div>
+          </div>
           <div class="hint section-note">
             Trascina angoli o lati per ridimensionare e la maniglia superiore per ruotare. Shift mantiene le proporzioni o aggancia la rotazione a 15°.
           </div>

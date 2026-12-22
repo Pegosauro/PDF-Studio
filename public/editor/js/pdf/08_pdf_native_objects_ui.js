@@ -268,6 +268,7 @@
       merged.push(!previous ? object : {
         ...object,
         deleted: !!previous.deleted,
+        ...(previous.vectorStyle ? { vectorStyle: previous.vectorStyle } : {}),
         ...(typeof previous.textValue === "string" ? {textValue:previous.textValue,bboxPdf:{...previous.bboxPdf}} : {}),
         transformPdf: Array.isArray(previous.transformPdf) ? [...previous.transformPdf] : object.transformPdf,
         txPdf: Number(previous.txPdf || 0),
@@ -279,7 +280,7 @@
     // A legacy edit can address a compound path that is now split. Mixing
     // old and new ranges could discard the edit or produce overlapping edits.
     if (previousObjects.some(o=>o && !o.nativeCopy && !matched.has(o) && (o.deleted || o.nativePdfGroupId ||
-        o.txPdf || o.tyPdf || o.textValue || App.isNativePdfObjectTransformed?.(o)))) {
+        o.txPdf || o.tyPdf || o.vectorStyle || o.textValue || App.isNativePdfObjectTransformed?.(o)))) {
       return previousObjects;
     }
     return merged.concat(previousObjects.filter(o=>o?.nativeCopy));
@@ -1164,6 +1165,7 @@
     App.queueRenderOverlay?.();
     await App.renderCurrentPage?.({ preserveCanvas: true });
     if (App.getCurrentPage?.() !== pageInfo) return true;
+    App.refreshNativeGeometry?.();
     App.queueThumbRender?.(App.state.selectedPageIndex, 30);
     App.setStatus?.(copy ? (count===1 ? "Oggetto PDF copiato" : count+" oggetti PDF copiati") : count > 1
       ? `${count} oggetti spostati nei content stream del PDF originale`
@@ -1900,6 +1902,7 @@
     App.scheduleNativePdfObjectSpatialIndexBuild?.(pageInfo);
     App.markPageDirty?.(App.state.selectedPageIndex, { reason: objects.length > 1 ? "oggetti PDF originali spostati" : "oggetto PDF originale spostato" });
     App.renderOverlay?.();
+    App.refreshNativeGeometry?.(objects);
     App.scheduleNativePdfObjectRender?.(pageInfo, 100);
     App.setStatus?.(objects.length > 1
       ? `${objects.length} oggetti PDF originali spostati di ${step}px`
@@ -2054,6 +2057,7 @@
 
   App.updateNativePdfInspector = function updateNativePdfInspector(objects = App.getSelectedNativePdfObjects?.() || []) {
     const count = objects.length;
+    App.refreshNativeGeometry?.(objects);
     const groupState = App.getSelectedNativePdfGroupState?.(App.getCurrentPage?.(), objects);
     const single = count === 1 ? objects[0] : null;
 
