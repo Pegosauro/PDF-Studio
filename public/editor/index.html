@@ -14,6 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="comments.css" />
+  <link rel="stylesheet" href="save.css" />
   <link rel="stylesheet" href="mobile.css" />
 
   <!-- Librerie incluse nell'app per l'utilizzo completamente offline -->
@@ -116,6 +117,8 @@
   <script defer src="js/ui/16_mobile_workspace.js"></script>
   <script defer src="js/ui/17_accessible_actions.js"></script>
   <script defer src="js/events/05_touch_events.js"></script>
+  <script defer src="js/pdf/02a_save_storage.js"></script>
+  <script defer src="js/pdf/02b_pdf_save.js"></script>
   <script defer src="js/core/99_init.js"></script>
   <script defer src="js/pwa.js"></script>
 
@@ -165,6 +168,10 @@
         <div class="tool-group tool-group-file" aria-label="File" data-toolbar-section="file">
           <span class="tool-group-label">File</span>
           <button class="btn tool-btn file-action-btn file-action-primary" id="openPdfBtn" type="button" aria-label="Apri un documento" title="Apri un documento" data-tooltip="Apri"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/file-open.svg" alt="" /></span></button>
+          <span class="save-split">
+            <button type="button" class="btn tool-btn file-action-btn file-action-primary" id="savePdfBtn" aria-label="Salva PDF" data-tooltip="Salva" disabled><span class="tool-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h10l6 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7 3v6h8V3 M7 21v-8h10v8"/></svg></span></button>
+            <button class="btn" type="button" id="saveChoicesBtn" aria-label="Opzioni di salvataggio" aria-controls="saveChoices" aria-expanded="false" disabled><svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+          </span>
           <button class="btn tool-btn file-action-btn file-action-primary" id="exportBtn" type="button" aria-label="Esporta documento" title="Esporta documento" data-tooltip="Esporta"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/export.svg" alt="" /></span></button>
           <button class="btn tool-btn file-action-btn" id="printBtn" type="button" aria-label="Stampa documento" title="Stampa documento" data-tooltip="Stampa"><span class="tool-btn-icon" aria-hidden="true"><img src="icons/tools/print.svg" alt="" /></span></button>
           <input class="hidden" type="file" id="openPdfInput" accept=".pdf,.pdfstudio,application/pdf,image/png,image/jpeg,image/jpg,image/webp,image/heic,image/heif,.png,.jpg,.jpeg,.webp,.heic,.heif" multiple />
@@ -292,7 +299,7 @@
               <h2>Apri uno o più PDF</h2>
               <p>
                 Potrai ritagliare pagine, riordinarle, eliminarle,
-                aggiungere testi e forme, poi esportare un nuovo PDF.
+                aggiungere testi e forme, poi salvare o esportare il PDF.
               </p>
             </div>
           </div>
@@ -1093,9 +1100,21 @@
           </div>
         </div>
         <div class="settings-card">
+          <div class="settings-card-head"><h4>Salvataggio PDF</h4><p>Salva aggiorna il documento. Esporta crea una copia indipendente.</p></div>
+          <div class="settings-rows">
+            <label class="settings-row settings-toggle-row"><span><strong>Conferma la prima sovrascrittura</strong><small>Chiedi conferma una volta per ogni PDF aperto.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveConfirmOverwrite" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Verifica le modifiche esterne</strong><small>Se il file è cambiato sul disco, proponi di salvare una copia.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveCheckChanges" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Conserva la versione precedente</strong><small>Conserva nel browser solo l’ultimo PDF sostituito, anche dopo la chiusura.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveKeepPrevious" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Salvataggio automatico sul disco</strong><small>Dopo il primo salvataggio manuale, aggiorna il PDF attivo dopo 30 secondi di inattività.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveAuto" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Riapri gli elementi modificabili</strong><small>Ricorda gli elementi degli ultimi 10 PDF salvati in questo browser. Negli altri lettori il PDF resta visibile.</small></span><input class="settings-switch" type="checkbox" data-setting-key="saveEditable" /></label>
+            <div class="settings-row save-history"><span id="previousPdfName">Nessuna versione precedente</span><button type="button" class="btn small" id="recoverPreviousPdf" disabled>Scarica</button><button type="button" class="btn small" id="forgetPreviousPdf" disabled>Elimina</button></div>
+            <div class="settings-row"><span>Elementi modificabili memorizzati</span><button type="button" class="btn small" id="clearSavedLayers">Svuota memoria</button></div>
+          </div>
+        </div>
+        <div class="settings-card">
           <div class="settings-card-head"><h4>Backup automatico</h4><p>Non viene salvata alcuna copia dei documenti aperti e mai modificati.</p></div>
           <div class="settings-rows">
-            <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non esportate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
+            <label class="settings-row settings-toggle-row"><span><strong>Attiva backup automatico</strong><small>Conserva una copia locale delle modifiche non salvate.</small></span><input class="settings-switch" type="checkbox" data-setting-key="backupEnabled" /></label>
             <label class="settings-row"><span><strong>Frequenza</strong><small>Attesa dall’ultima modifica prima del salvataggio.</small></span><select data-setting-key="backupDelay"><option value="15000">Dopo 15 secondi</option><option value="30000">Dopo 30 secondi</option><option value="60000">Dopo 1 minuto</option><option value="120000">Dopo 2 minuti</option></select></label>
             <label class="settings-row"><span><strong>Sessioni conservate</strong><small>Limite complessivo dei documenti recuperabili.</small></span><select data-setting-key="backupMaxSessions"><option value="3">3 sessioni</option><option value="5">5 sessioni</option><option value="10">10 sessioni</option><option value="20">20 sessioni</option></select></label>
           </div>
@@ -1167,5 +1186,9 @@
       </div>
     </div>
   </section>
+  <div id="saveChoices" class="hidden" role="group" aria-label="Salvataggio PDF">
+    <button type="button" id="saveNowBtn">Salva <kbd></kbd></button>
+    <button type="button" id="saveAsBtn">Salva con nome… <kbd></kbd></button>
+  </div>
 </body>
 </html>

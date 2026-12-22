@@ -78,7 +78,7 @@
         else {
           const visible = App.getVisibleRect?.();
           if (App.getCurrentPage?.()) App.showStageBlankContextMenu?.(event, { x: visible.x + visible.w / 2, y: visible.y + visible.h / 2 });
-          else App.els.openPdfInput?.click();
+          else App.openDocumentPicker();
         }
       }
     });
@@ -111,7 +111,7 @@
       const sync = () => { button.disabled = original.disabled; }; sync(); new MutationObserver(sync).observe(original, { attributes: true, attributeFilter: ['disabled'] });
     }
     const openButton = document.createElement('button'); openButton.className = 'btn primary mobile-only'; openButton.type = 'button'; openButton.textContent = 'Apri PDF';
-    openButton.addEventListener('click', () => App.els.openPdfInput.click()); document.querySelector('#emptyState > div').append(openButton);
+    openButton.addEventListener('click', () => App.openDocumentPicker()); document.querySelector('#emptyState > div').append(openButton);
     const originalFit = App.getFitZoom;
     App.getFitZoom = function () {
       if (!media.matches || !App.getCurrentPage?.()) return originalFit.call(App);

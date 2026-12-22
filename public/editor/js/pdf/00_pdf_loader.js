@@ -47,10 +47,18 @@
     for (const file of pdfFiles) {
       let sourceId;
       try {
-        const bytes = new Uint8Array(await file.arrayBuffer());
+        const original = new Uint8Array(await file.arrayBuffer());
+        let restored;
+        try { restored = await App.prepareSavedPdf?.(file, original); }
+        catch (error) { App.debug?.("Elementi locali non disponibili", error); }
+        const bytes = restored?.bytes || original;
         sourceId = App.uid();
         const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
-        await App.checkNativePdfProtection?.(bytes, pdf);
+        const blocked = await App.checkNativePdfProtection?.(bytes, pdf);
+        if (App.notePdfFeatures) {
+          const metadata = await pdf.getMetadata().catch(() => null);
+          App.notePdfFeatures(file, metadata?.info, blocked || !metadata);
+        }
         // Share the already parsed document with the main view and thumbnails.
         App.pdfCache?.set(sourceId, Promise.resolve(pdf));
 
@@ -69,6 +77,7 @@
             const pdfRotation = page.rotate || 0;
             const viewport = page.getViewport({ scale: 1, rotation: pdfRotation });
 
+            const layer = restored?.layers[start + offset - 1];
             filePages.push({
               id: App.uid(),
               sourceId,
@@ -78,10 +87,10 @@
               width: viewport.width,
               height: viewport.height,
               pdfRotation,
-              rotation: 0,
-              crop: null,
+              rotation: layer?.rotation || 0,
+              crop: layer?.crop || null,
               draftCrop: null,
-              annotations: [],
+              annotations: layer?.items || [],
               nativePdfCommentEdits: {},
               blank: false,
               thumbVersion: 1,

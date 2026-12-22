@@ -108,6 +108,7 @@
       App.logDiagnosticInfo?.(`Bookmark esportati: ${topEntries.length} voci principali`);
     } catch (error) {
       App.logDiagnosticError?.("Errore esportazione bookmark", error);
+      if (App.state.isSavingProject) throw error;
       App.showToast?.("PDF esportato, ma bookmark non scritti correttamente", "error");
     }
   };

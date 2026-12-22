@@ -131,6 +131,8 @@ test("keeps Export inside the File toolbar group", async () => {
   const fileGroup = html.match(/<div class="tool-group tool-group-file"[\s\S]*?<\/div>/)?.[0] || "";
 
   assert.match(fileGroup, /id="openPdfBtn"/);
+  assert.match(fileGroup, /id="savePdfBtn" aria-label="Salva PDF"/);
+  assert.match(fileGroup, /id="saveChoicesBtn"/);
   assert.match(fileGroup, /id="exportBtn"/);
   assert.match(fileGroup, /id="printBtn"/);
   assert.doesNotMatch(fileGroup, /id="saveProjectBtn"/);
@@ -167,10 +169,12 @@ test("uses accessible SVG-only actions in the File toolbar", async () => {
   assert.doesNotMatch(fileGroup, /class="tool-btn-label"/);
 });
 
-test("offers PDF export instead of project saving when closing a modified document", async () => {
+test("offers direct PDF saving when closing a modified document", async () => {
   const source = await read("public/editor/js/ui/10_document_actions.js");
 
-  assert.match(source, /data-close-action="export"/);
+  assert.match(source, /data-close-action="save"/);
+  assert.match(source, /!await App.savePdf/);
+  assert.doesNotMatch(source, /exportWithOptions/);
   assert.doesNotMatch(source, /data-close-action="save-project"/);
   assert.doesNotMatch(source, /saveProjectFile/);
 });

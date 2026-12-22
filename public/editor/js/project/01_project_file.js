@@ -398,6 +398,7 @@
         App.showToast?.("Progetto salvato", "info");
       }
 
+      App.detachPdfTarget?.();
       App.updateActiveDocumentName?.(saveResult?.filename || suggestedFilename, "project");
       App.markDocumentClean?.("salvataggio progetto");
       App.logDiagnosticInfo?.(`Progetto salvato: ${saveResult?.filename || App.getSuggestedProjectFilename()}, ${project.pages.length} pagine, ${project.sources.length} sorgenti, ${project.images?.length || 0} immagini`);
@@ -716,6 +717,7 @@
       }
 
       if (App.state.pages.length) {
+        if (isPdf) App.attachPdfTarget?.(documentSession, file);
         App.updateActiveDocumentName?.(file.name, isImage ? "image" : "pdf");
         App.scheduleLocalBackup?.();
         opened += 1;

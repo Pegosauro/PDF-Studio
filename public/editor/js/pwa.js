@@ -295,6 +295,7 @@
     try {
       const files = await Promise.all(fileHandles.map(handle => handle.getFile()));
       const App = await waitForPdfStudio();
+      files.forEach((file, i) => App.rememberPdfHandle?.(file, fileHandles[i]));
       App.setStatus?.(`Apertura ${files.length === 1 ? files[0].name : `${files.length} file`}...`);
       await App.handleOpenFiles(files);
       App.updateDocumentWindowTitle?.();
