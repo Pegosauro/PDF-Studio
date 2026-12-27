@@ -317,6 +317,84 @@
     }
   };
 
+  // copyPages() copies the destination's original page object, not the page
+  // subsequently inserted into the output tree. Capture its source index before
+  // copying, then bind it to the real output page after all pages exist.
+  App.collectExportInternalLinks = async function collectExportInternalLinks(source, pageInfo, sourcePageIndexes) {
+    const { PDFName, PDFArray, PDFDict, PDFNumber, PDFString, PDFHexString } = App.libs;
+    if (!source?.context || !PDFName || !PDFArray || !PDFDict) return [];
+    const key = PDFName.of;
+    const annots = source.getPage(pageInfo.sourcePageIndex).node.lookupMaybe(key("Annots"), PDFArray);
+    if (!annots) return [];
+    const lookup = (dict, name) => dict ? source.context.lookup(dict.get(key(name))) : undefined;
+    const links = [];
+    let sourceIndexes = sourcePageIndexes.get(source);
+    for (let index = 0; index < annots.size(); index++) {
+      const annotation = annots.lookup(index);
+      if (!(annotation instanceof PDFDict) || lookup(annotation, "Subtype")?.toString() !== "/Link") continue;
+      const action = lookup(annotation, "A");
+      const viaAction = action instanceof PDFDict && lookup(action, "S")?.toString() === "/GoTo";
+      const holder = viaAction ? action : annotation;
+      const destKey = viaAction ? "D" : "Dest";
+      const dest = lookup(holder, destKey);
+      if (dest === undefined && !viaAction) continue; // URI and other nonlocal actions
+      let targetIndex = null;
+      let namedTail = null;
+      if (dest instanceof PDFArray && dest.size() >= 2) {
+        if (!sourceIndexes) {
+          sourceIndexes = new Map(source.getPages().map((page, i) => [page.ref.toString(), i]));
+          sourcePageIndexes.set(source, sourceIndexes);
+        }
+        const pageRef = dest.get(0);
+        targetIndex = pageRef instanceof PDFNumber ? pageRef.asNumber() : sourceIndexes.get(pageRef?.toString());
+      } else if (dest instanceof PDFName || dest instanceof PDFString || dest instanceof PDFHexString) {
+        // Destination names belong to the source catalog, which is not copied.
+        try {
+          const pdf = await App.getPdfDocumentForPage(pageInfo, { sourceOnly: true });
+          const resolved = await pdf.getDestination(dest.decodeText());
+          if (Array.isArray(resolved) && resolved.length >= 2 && resolved[1]?.name) {
+            targetIndex = Number.isInteger(resolved[0]) ? resolved[0] : await pdf.getPageIndex(resolved[0]);
+            namedTail = resolved.slice(1);
+          }
+        } catch (error) {
+          App.debug?.("Destinazione PDF nominata non disponibile", error);
+        }
+      }
+      links.push({ index, viaAction, targetIndex, namedTail });
+    }
+    return links;
+  };
+
+  App.remapExportInternalLinks = function remapExportInternalLinks(out, page, links, getTargetPage) {
+    if (!links?.length) return;
+    const { PDFName, PDFArray, PDFDict } = App.libs;
+    const key = PDFName.of;
+    const annots = page.node.lookupMaybe(key("Annots"), PDFArray);
+    if (!annots) return;
+    for (const link of [...links].reverse()) {
+      const annotation = annots.lookup(link.index);
+      if (!(annotation instanceof PDFDict)) continue;
+      const target = Number.isInteger(link.targetIndex) ? getTargetPage(link.targetIndex) : null;
+      if (!target) {
+        // A deleted/excluded destination cannot remain a clickable orphan.
+        annots.remove(link.index);
+        continue;
+      }
+      const holder = link.viaAction ? annotation.lookup(key("A"), PDFDict) : annotation;
+      const destKey = key(link.viaAction ? "D" : "Dest");
+      const original = out.context.lookup(holder.get(destKey));
+      if (original instanceof PDFArray && original.size() >= 2) {
+        original.set(0, target.ref); // retain original destination mode/coordinates
+      } else if (link.namedTail) {
+        const [mode, ...coords] = link.namedTail;
+        holder.set(destKey, out.context.obj([target.ref, key(mode.name), ...coords]));
+      } else {
+        annots.remove(link.index);
+      }
+    }
+    if (!annots.size()) page.node.delete(key("Annots"));
+  };
+
   App.createExportPdfBytes = async function createExportPdfBytes(pageIndexes = null, filename = "pdf_modificato.pdf") {
     App.finishActiveTextEdit?.();
     App.normalizeAppState?.({ silent: true });
@@ -455,6 +533,9 @@
 
     try {
       const exportedPages = [];
+      const pendingInternalLinks = [];
+      const sourcePageIndexes = new WeakMap();
+      const outputBySource = new Map();
 
       App.updateExportProgress?.(0, totalPages, "Preparazione pagine...");
 
@@ -489,8 +570,10 @@
               pageInfo.sourcePageIndex,
               pageInfo.nativePdfCommentEdits
             );
+            const links = await App.collectExportInternalLinks(src, pageInfo, sourcePageIndexes);
             const [copied] = await out.copyPages(src, [pageInfo.sourcePageIndex]);
             page = out.addPage(copied);
+            if (links.length) pendingInternalLinks.push({ page, sourceKey: getSourceKey(pageInfo), links });
           }
         }
 
@@ -510,6 +593,12 @@
         }
 
         exportedPages.push(page);
+        if (!pageInfo.blank) {
+          const sourceKey = getSourceKey(pageInfo);
+          if (!outputBySource.has(sourceKey)) outputBySource.set(sourceKey, new Map());
+          const byIndex = outputBySource.get(sourceKey);
+          if (!byIndex.has(pageInfo.sourcePageIndex)) byIndex.set(pageInfo.sourcePageIndex, page);
+        }
 
         if (pageInfo.annotations?.length) {
           App.updateExportProgress?.(
@@ -536,6 +625,11 @@
         }
 
         await App.exportYield?.();
+      }
+
+      for (const entry of pendingInternalLinks) {
+        const targets = outputBySource.get(entry.sourceKey);
+        App.remapExportInternalLinks(out, entry.page, entry.links, index => targets?.get(index));
       }
 
       App.updateExportPhase?.("Scrittura bookmark...", 96);

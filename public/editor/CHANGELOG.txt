@@ -1,3 +1,8 @@
+PDF Studio 3.31.5 - Collegamenti interni e indice in esportazione
+- I collegamenti interni alle pagine mantengono le destinazioni anche dopo il riordino, la combinazione, il ritaglio e la rotazione.
+- I segnalibri originali vengono esportati anche senza aprire il pannello Indice.
+- I collegamenti a pagine escluse o eliminate vengono rimossi; quelli esterni restano intatti.
+
 PDF Studio 3.23.7 - Modifica diretta dei commenti
 - Indica il commento con il mouse o toccalo per modificare direttamente il testo.
 - Icona più discreta, con un’area interattiva più ampia del simbolo.

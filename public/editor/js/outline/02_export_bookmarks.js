@@ -36,6 +36,8 @@
   };
 
   App.exportBookmarksToPdf = async function exportBookmarksToPdf(pdfDoc, exportedPages, exportIndexes) {
+    // Original outlines are loaded lazily by the sidebar; export must not depend on it.
+    await App.readDocumentOutline?.();
     const bookmarkTree = App.collectBookmarksForExport(exportIndexes);
     if (!bookmarkTree.length) return;
 
